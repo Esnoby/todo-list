@@ -5,7 +5,7 @@ from typing import Optional
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 # ==========================================
 
-# ۱. اسکیمای اعتبارسنجی ورودی ایجاد وظیفه (Input Validation) {#9b59b6, 38}
+# ۱. اسکیمای اعتبارسنجی ورودی ایجاد و ویرایش وظیفه (Input Validation) {#9b59b6, 46}
 # ==========================================
 class TaskCreateSchema(BaseModel):
     """
@@ -43,9 +43,17 @@ class TaskCreateSchema(BaseModel):
             cleaned = v.strip()
             return cleaned if cleaned else None
         return None
+
+
+class TaskUpdateSchema(TaskCreateSchema):
+    """
+    اسکیمای اعتبارسنجی ورودی جهت ویرایش عنوان و توضیحات وظیفه در اسپرینت دوم
+    با بهره‌گیری از قوانین اعتبارسنجی یکسان برای جلوگیری از ثبت عنوان جدید خالی یا نامعتبر
+    """
+    pass
 # ==========================================
 
-# ۲. اسکیمای ساختار خروجی وظیفه برای ارسال به کلاینت {#3498db, 14}
+# ۲. اسکیمای ساختار خروجی وظیفه و پیام حذف برای ارسال به کلاینت {#3498db, 22}
 # ==========================================
 class TaskResponseSchema(BaseModel):
     """
@@ -59,4 +67,12 @@ class TaskResponseSchema(BaseModel):
 
     # پشتیبانی از تبدیل مستقیم شیء دامنه به JSON: فعال‌سازی خواندن ویژگی‌های شیء
     model_config = ConfigDict(from_attributes=True)
+
+
+class TaskDeleteResponseSchema(BaseModel):
+    """
+    اسکیمای پاسخ تایید حذف وظیفه
+    """
+    id: int
+    message: str
 # ==========================================

@@ -1,4 +1,4 @@
-# ۰. فراخوانی ابزارهای آزمون Pytest، کلاینت تست و ماژول‌های برنامه {#2ecc71, 13}
+# ۰. فراخوانی ابزارهای آزمون Pytest، کلاینت تست و ماژول‌های برنامه {#2ecc71, 14}
 # ==========================================
 import pytest
 from fastapi.testclient import TestClient
@@ -8,8 +8,9 @@ from sqlalchemy.pool import StaticPool
 
 from app.main import app
 from app.infrastructure.database import Base, get_db
-from app.domain.entities import TaskEntity
+from app.domain.entities import TaskEntity, TaskNotFoundError
 from app.domain.interfaces import ITaskRepository
+from app.infrastructure.sqlite_repository import SQLiteTaskRepository
 from app.services.task_service import TaskService
 # ==========================================
 
@@ -47,7 +48,7 @@ app.dependency_overrides[get_db] = override_get_db
 client = TestClient(app)
 # ==========================================
 
-# ۲. پیاده‌سازی مخزن تستی در حافظه جهت ارزیابی اصل لیسکوف (LSP) {#f1c40f, 25}
+# ۲. پیاده‌سازی مخزن تستی در حافظه جهت ارزیابی اصل لیسکوف (LSP) {#f1c40f, 39}
 # ==========================================
 class InMemoryTaskRepository(ITaskRepository):
     """
@@ -72,9 +73,23 @@ class InMemoryTaskRepository(ITaskRepository):
             if item.id == task_id:
                 return item
         return None
+
+    def update(self, task: TaskEntity):
+        for idx, item in enumerate(self._items):
+            if item.id == task.id:
+                self._items[idx] = task
+                return task
+        return None
+
+    def delete(self, task_id: int) -> bool:
+        for idx, item in enumerate(self._items):
+            if item.id == task_id:
+                self._items.pop(idx)
+                return True
+        return False
 # ==========================================
 
-# ۳. آزمون‌های واحد لایه دامنه و سرویس بیزینس (Unit Tests) {#9b59b6, 30}
+# ۳. آزمون‌های واحد لایه دامنه و سرویس بیزینس (Unit Tests) {#9b59b6, 39}
 # ==========================================
 def test_domain_entity_validation_empty_title():
     """تست سطح دامنه: جلوگیری از ایجاد وظیفه با عنوان خالی"""
@@ -91,7 +106,7 @@ def test_domain_entity_validation_whitespace_title():
 
 
 def test_service_with_in_memory_repo_lsp():
-    """تست لایه سرویس با استفاده از مخزن تستی در حافظه (تایید اصل لیسکوف)"""
+    """تست لایه سرویس با استفاده از مخزن تستی در حافظه (تایید اصل لیسکوف در اسپرینت ۱ و ۲)"""
     # اثبات کارکرد صحیح سرویس با هر پیاده‌سازی از اینترفیس ITaskRepository
     repo = InMemoryTaskRepository()
     service = TaskService(repository=repo)
@@ -101,12 +116,21 @@ def test_service_with_in_memory_repo_lsp():
     assert created.title == "تسک تستی"
     assert created.status == "انجام‌نشده"
 
-    tasks = service.list_tasks()
-    assert len(tasks) == 1
-    assert tasks[0].title == "تسک تستی"
+    updated = service.update_task(1, "تسک ویرایش‌شده", "توضیحات جدید")
+    assert updated.title == "تسک ویرایش‌شده"
+    assert updated.description == "توضیحات جدید"
+
+    toggled = service.toggle_task_status(1)
+    assert toggled.status == "انجام‌شده"
+
+    service.delete_task(1)
+    assert len(service.list_tasks()) == 0
+
+    with pytest.raises(TaskNotFoundError):
+        service.delete_task(1)
 # ==========================================
 
-# ۴. آزمون‌های یکپارچگی اندپوینت‌های وب و اعتبارسنجی (Integration Tests) {#e67e22, 64}
+# ۴. آزمون‌های یکپارچگی قابلیت‌های اسپرینت اول (Sprint 1 Regression Tests) {#e67e22, 64}
 # ==========================================
 def test_api_create_task_success():
     """تست ثبت موفق وظیفه جدید از طریق API"""
@@ -170,4 +194,116 @@ def test_api_list_tasks():
     assert len(tasks) == 2
     assert tasks[0]["title"] == "وظیفه ۲"
     assert tasks[1]["title"] == "وظیفه ۱"
+# ==========================================
+
+# ۵. آزمون‌های یکپارچگی قابلیت‌های اسپرینت دوم: ویرایش، تغییر وضعیت، حذف و خطاها {#1abc9c, 110}
+# ==========================================
+def test_api_update_task_success():
+    """تست ویرایش موفق عنوان و توضیحات یک وظیفه ثبت‌شده"""
+    # ایجاد وظیفه اولیه و سپس ویرایش عنوان و توضیحات آن از طریق اندپوینت PUT
+    create_res = client.post("/api/tasks", json={"title": "عنوان قدیم", "description": "توضیح قدیم"})
+    task_id = create_res.json()["id"]
+
+    update_res = client.put(
+        f"/api/tasks/{task_id}",
+        json={"title": "عنوان ویرایش‌شده", "description": "توضیح ویرایش‌شده"}
+    )
+    assert update_res.status_code == 200
+    updated = update_res.json()
+    assert updated["id"] == task_id
+    assert updated["title"] == "عنوان ویرایش‌شده"
+    assert updated["description"] == "توضیح ویرایش‌شده"
+
+
+def test_api_update_task_validation_empty_or_whitespace_title():
+    """تست جلوگیری از ویرایش وظیفه با عنوان جدید خالی یا صرفاً فاصله"""
+    # اطمینان از رد شدن عنوان نامعتبر با کد ۴۲۲ و دست‌نخورده ماندن عنوان قبلی در دیتابیس
+    create_res = client.post("/api/tasks", json={"title": "عنوان معتبر اولیه"})
+    task_id = create_res.json()["id"]
+
+    res_empty = client.put(f"/api/tasks/{task_id}", json={"title": ""})
+    assert res_empty.status_code == 422
+
+    res_space = client.put(f"/api/tasks/{task_id}", json={"title": "     "})
+    assert res_space.status_code == 422
+
+    tasks = client.get("/api/tasks").json()
+    assert tasks[0]["title"] == "عنوان معتبر اولیه"
+
+
+def test_api_update_nonexistent_task_returns_404():
+    """تست مدیریت شرایط نامعتبر: تلاش برای ویرایش وظیفه ناموجود"""
+    # بررسی بازگشت کد خطای ۴۰۴ هنگام ارسال درخواست ویرایش برای شناسه ناموجود
+    response = client.put("/api/tasks/9999", json={"title": "عنوان جدید"})
+    assert response.status_code == 404
+
+
+def test_api_toggle_task_status_both_directions():
+    """تست تغییر وضعیت وظیفه از «انجام‌نشده» به «انجام‌شده» و بالعکس"""
+    # بررسی تغییر وضعیت رفت و برگشتی و ذخیره شدن آن در پایگاه داده
+    create_res = client.post("/api/tasks", json={"title": "تمرین اسپرینت دوم"})
+    task_id = create_res.json()["id"]
+    assert create_res.json()["status"] == "انجام‌نشده"
+
+    toggle_1 = client.patch(f"/api/tasks/{task_id}/toggle")
+    assert toggle_1.status_code == 200
+    assert toggle_1.json()["status"] == "انجام‌شده"
+
+    toggle_2 = client.patch(f"/api/tasks/{task_id}/toggle")
+    assert toggle_2.status_code == 200
+    assert toggle_2.json()["status"] == "انجام‌نشده"
+
+
+def test_api_toggle_nonexistent_task_returns_404():
+    """تست مدیریت شرایط نامعتبر: تلاش برای تغییر وضعیت وظیفه ناموجود"""
+    # بررسی بازگشت کد خطای ۴۰۴ هنگام تلاش برای تغییر وضعیت شناسه ناموجود
+    response = client.patch("/api/tasks/9999/toggle")
+    assert response.status_code == 404
+
+
+def test_api_delete_task_success():
+    """تست حذف موفق یک وظیفه ثبت‌شده از برنامه و پایگاه داده"""
+    # ایجاد وظیفه، حذف آن و بررسی عدم وجود آن در لیست وظایف بعدی
+    create_res = client.post("/api/tasks", json={"title": "وظیفه موقت برای حذف"})
+    task_id = create_res.json()["id"]
+
+    del_res = client.delete(f"/api/tasks/{task_id}")
+    assert del_res.status_code == 200
+    assert del_res.json()["id"] == task_id
+
+    list_res = client.get("/api/tasks")
+    assert len(list_res.json()) == 0
+
+
+def test_api_delete_nonexistent_task_returns_404():
+    """تست مدیریت شرایط نامعتبر: تلاش برای حذف وظیفه ناموجود"""
+    # بررسی بازگشت کد خطای ۴۰۴ هنگام تلاش برای حذف شناسه ناموجود یا قبلاً حذف‌شده
+    response = client.delete("/api/tasks/9999")
+    assert response.status_code == 404
+
+
+def test_database_persistence_across_sessions():
+    """تست ماندگاری تغییرات ویرایش، وضعیت و حذف در پایگاه داده پس از بستن نشست"""
+    # شبیه‌سازی بستن و باز کردن مجدد ارتباط دیتابیس برای اثبات ماندگاری کامل تغییرات اسپرینت دوم
+    session1 = TestingSessionLocal()
+    repo1 = SQLiteTaskRepository(session1)
+    service1 = TaskService(repo1)
+
+    t1 = service1.create_task("وظیفه پایدار ۱", "توضیح اولیه")
+    t2 = service1.create_task("وظیفه پایدار ۲", "توضیح دوم")
+    service1.update_task(t1.id, "وظیفه پایدار ۱ - ویرایش‌شده", "توضیح نهایی")
+    service1.toggle_task_status(t1.id)
+    service1.delete_task(t2.id)
+    session1.close()
+
+    session2 = TestingSessionLocal()
+    repo2 = SQLiteTaskRepository(session2)
+    service2 = TaskService(repo2)
+    persisted_tasks = service2.list_tasks()
+    session2.close()
+
+    assert len(persisted_tasks) == 1
+    assert persisted_tasks[0].title == "وظیفه پایدار ۱ - ویرایش‌شده"
+    assert persisted_tasks[0].description == "توضیح نهایی"
+    assert persisted_tasks[0].status == "انجام‌شده"
 # ==========================================

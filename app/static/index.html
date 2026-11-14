@@ -5,7 +5,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مدیریت وظایف | اسپرینت اول</title>
+    <title>مدیریت وظایف | اسپرینت دوم</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -19,7 +19,7 @@
         <!-- ========================================== -->
         <header class="app-header">
             <div class="header-content">
-                <div class="badge">اسپرینت اول • فاز اول</div>
+                <div class="badge">اسپرینت دوم • تکمیل قابلیت‌های اصلی</div>
                 <h1 class="app-title">سامانه مدیریت وظایف</h1>
             </div>
             <div class="header-meta">
@@ -29,7 +29,7 @@
         <!-- ========================================== -->
 
         <main class="main-layout">
-            <!-- ۲. بخش فرم ایجاد وظیفه جدید و اعتبارسنجی ورودی‌ها {#e67e22, 55} -->
+            <!-- ۲. بخش فرم ایجاد وظیفه جدید و اعتبارسنجی ورودی‌ها {#e67e22, 56} -->
             <!-- ========================================== -->
             <section class="card form-card" aria-labelledby="form-heading">
                 <div class="card-header">
@@ -43,6 +43,7 @@
                         <label for="task-title" class="form-label">
                             عنوان وظیفه <span class="required-star" aria-hidden="true">*</span>
                         </label>
+                        <div id="title-hint" class="hint-text">عنوان وظیفه الزامی است و نباید بیش از ۱۵۰ کاراکتر باشد.</div>
                         <input 
                             type="text" 
                             id="task-title" 
@@ -53,15 +54,15 @@
                             minlength="1"
                             maxlength="150"
                             autocomplete="off"
-                            aria-errormessage="title-error"
+                            aria-invalid="false"
                             aria-describedby="title-hint"
+                            data-error="title-error"
                         >
                         <!-- تضمین دسترس‌پذیری خطا: استفاده از آیکون و متن همزمان به جای تکیه صرف بر رنگ -->
-                        <div id="title-error" class="error-msg" role="alert">
-                            <span class="error-icon" aria-hidden="true">⚠️</span>
+                        <div id="title-error" class="error-msg">
+                            <span class="error-icon" role="img" aria-label="خطا">⚠️</span>
                             <span>لطفاً عنوان وظیفه را وارد کنید (نمی‌تواند خالی یا فاصله باشد).</span>
                         </div>
-                        <div id="title-hint" class="hint-text">عنوان وظیفه الزامی است و نباید بیش از ۱۵۰ کاراکتر باشد.</div>
                     </div>
 
                     <div class="form-group">
@@ -99,11 +100,11 @@
                     </div>
                 </div>
 
-                <!-- اطلاع‌رسانی پویا به صفحه‌خوان‌ها هنگام ثبت یا بروز خطا -->
+                <!-- اطلاع‌رسانی پویا به صفحه‌خوان‌ها هنگام ثبت، ویرایش، حذف یا بروز خطا -->
                 <div id="alert-banner" class="alert-banner" role="status" aria-live="polite"></div>
 
-                <div id="loading-state" class="state-container hidden" aria-live="polite">
-                    <div class="loader-spinner"></div>
+                <div id="loading-state" class="state-container hidden">
+                    <div class="loader-spinner" role="progressbar" aria-label="در حال بارگذاری"></div>
                     <p>در حال بارگذاری وظایف از پایگاه داده...</p>
                 </div>
 
