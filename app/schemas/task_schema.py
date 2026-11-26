@@ -1,54 +1,64 @@
-# ۰. فراخوانی ابزارهای اعتبارسنجی Pydantic و تایپ‌های پایه {#2ecc71, 5}
+# ۰. فراخوانی ابزارهای اعتبارسنجی Pydantic، تایپ‌ها و ثابت‌های دامنه {#2ecc71, 6}
 # ==========================================
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, Field, field_validator, ConfigDict
+from app.domain.entities import TITLE_MIN_LENGTH, TITLE_MAX_LENGTH, DESCRIPTION_MAX_LENGTH
 # ==========================================
 
-# ۱. اسکیمای اعتبارسنجی ورودی ایجاد و ویرایش وظیفه (Input Validation) {#9b59b6, 46}
+# ۱. اسکیمای اعتبارسنجی ورودی ایجاد و ویرایش وظیفه (Input Validation) {#9b59b6, 55}
 # ==========================================
 class TaskCreateSchema(BaseModel):
     """
     اسکیمای اعتبارسنجی ورودی جهت ایجاد وظیفه جدید
-    طبق نیازمندی اسپرینت: جلوگیری از ثبت وظیفه با عنوان خالی، فاصله خالی یا نامعتبر
+    جلوگیری از ثبت وظیفه با عنوان خالی/نامعتبر، نقض محدودیت طول کاراکترها و توضیحات اسپیس خالی
     """
     title: str = Field(
         ...,
-        min_length=1,
-        max_length=150,
-        description="عنوان وظیفه (الزامی)"
+        description=f"عنوان وظیفه (الزامی، حداقل {TITLE_MIN_LENGTH} و حداکثر {TITLE_MAX_LENGTH} کاراکتر)"
     )
     description: Optional[str] = Field(
         default=None,
-        max_length=1000,
-        description="توضیحات اختیاری وظیفه"
+        description=f"توضیحات اختیاری وظیفه (حداکثر {DESCRIPTION_MAX_LENGTH} کاراکتر؛ اسپیس خالی غیرمجاز)"
     )
 
-    @field_validator("title")
+    @field_validator("title", mode="before")
     @classmethod
     def validate_title(cls, v: str) -> str:
-        # مسدودسازی رشته‌های متشکل از فاصله خالی: بررسی مقدار پس از حذف فواصل ابتدا و انتها
+        # بررسی نوع داده و مسدودسازی عنوان خالی یا صرفاً فاصله پیش از ارزیابی طول
+        if not isinstance(v, str):
+            raise ValueError("عنوان وظیفه باید از نوع رشته متنی باشد.")
         if not v or not v.strip():
             raise ValueError("عنوان وظیفه نمی‌تواند خالی یا شامل صرفاً کاراکترهای فاصله باشد.")
         cleaned = v.strip()
-        if len(cleaned) == 0:
-            raise ValueError("عنوان وظیفه نامعتبر است.")
+        if len(cleaned) < TITLE_MIN_LENGTH:
+            raise ValueError(f"عنوان وظیفه باید حداقل {TITLE_MIN_LENGTH} کاراکتر باشد.")
+        if len(cleaned) > TITLE_MAX_LENGTH:
+            raise ValueError(f"عنوان وظیفه نمی‌تواند بیش از {TITLE_MAX_LENGTH} کاراکتر باشد.")
         return cleaned
 
-    @field_validator("description")
+    @field_validator("description", mode="before")
     @classmethod
     def validate_description(cls, v: Optional[str]) -> Optional[str]:
-        # استانداردسازی فیلد اختیاری توضیحات: تبدیل رشته صرفاً فاصله به مقدار None
-        if v is not None:
-            cleaned = v.strip()
-            return cleaned if cleaned else None
-        return None
+        # تفکیک فیلد اختیاری خالی از ورودی اسپیس خالی و اعمال محدودیت حداکثر طول
+        if v is None:
+            return None
+        if not isinstance(v, str):
+            raise ValueError("توضیحات وظیفه باید از نوع رشته متنی باشد.")
+        if v == "":
+            return None
+        if not v.strip():
+            raise ValueError("توضیحات وظیفه نمی‌تواند شامل صرفاً کاراکترهای فاصله (اسپیس) باشد.")
+        cleaned = v.strip()
+        if len(cleaned) > DESCRIPTION_MAX_LENGTH:
+            raise ValueError(f"توضیحات وظیفه نمی‌تواند بیش از {DESCRIPTION_MAX_LENGTH} کاراکتر باشد.")
+        return cleaned
 
 
 class TaskUpdateSchema(TaskCreateSchema):
     """
     اسکیمای اعتبارسنجی ورودی جهت ویرایش عنوان و توضیحات وظیفه در اسپرینت دوم
-    با بهره‌گیری از قوانین اعتبارسنجی یکسان برای جلوگیری از ثبت عنوان جدید خالی یا نامعتبر
+    با بهره‌گیری از قوانین اعتبارسنجی یکسان برای عنوان و توضیحات
     """
     pass
 # ==========================================

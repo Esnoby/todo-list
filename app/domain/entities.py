@@ -1,8 +1,12 @@
-# ۰. فراخوانی کتابخانه‌های استاندارد و تایپ‌ها {#2ecc71, 5}
+# ۰. فراخوانی کتابخانه‌های استاندارد، تایپ‌ها و ثابت‌های محدودیت طول {#2ecc71, 9}
 # ==========================================
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
+
+TITLE_MIN_LENGTH = 3
+TITLE_MAX_LENGTH = 100
+DESCRIPTION_MAX_LENGTH = 500
 # ==========================================
 
 # ۱. تعریف خطای دامنه برای عدم وجود وظیفه {#e74c3c, 7}
@@ -14,7 +18,7 @@ class TaskNotFoundError(LookupError):
     pass
 # ==========================================
 
-# ۲. تعریف موجودیت دامنه وظیفه، قوانین اعتبارسنجی و متدهای رفتاری {#3498db, 52}
+# ۲. تعریف موجودیت دامنه وظیفه، قوانین اعتبارسنجی و متدهای رفتاری {#3498db, 66}
 # ==========================================
 VALID_STATUSES = ("انجام‌نشده", "انجام‌شده")
 
@@ -32,9 +36,9 @@ class TaskEntity:
     created_at: Optional[datetime] = None
 
     def __post_init__(self):
-        # جلوگیری از ثبت داده نامعتبر در هسته دامنه: بررسی خالی نبودن و حذف فواصل اضافی عنوان
+        # جلوگیری از ثبت داده نامعتبر در هسته دامنه: بررسی خالی نبودن، حذف فواصل و محدودیت طول کاراکترها
         self.title = self._validate_and_clean_title(self.title)
-        self.description = self._clean_description(self.description)
+        self.description = self._validate_and_clean_description(self.description)
         # جلوگیری از ثبت وضعیت غیرمجاز: بررسی تعلق وضعیت به مقادیر مجاز دامنه
         if self.status not in VALID_STATUSES:
             raise ValueError(f"وضعیت وظیفه نامعتبر است. مقادیر مجاز: {VALID_STATUSES}")
@@ -43,10 +47,10 @@ class TaskEntity:
             self.created_at = datetime.utcnow()
 
     def update_details(self, title: str, description: Optional[str] = None) -> None:
-        """ویرایش عنوان و توضیحات وظیفه همراه با اعتبارسنجی مجدد عنوان جدید"""
-        # اعتبارسنجی عنوان جدید پیش از اعمال تغییر: تضمین حفظ سلامت موجودیت در هنگام ویرایش
+        """ویرایش عنوان و توضیحات وظیفه همراه با اعتبارسنجی مجدد عنوان جدید و توضیحات"""
+        # اعتبارسنجی عنوان و توضیحات جدید پیش از اعمال تغییر: تضمین حفظ سلامت موجودیت
         self.title = self._validate_and_clean_title(title)
-        self.description = self._clean_description(description)
+        self.description = self._validate_and_clean_description(description)
 
     def toggle_status(self) -> str:
         """تغییر وضعیت وظیفه از «انجام‌نشده» به «انجام‌شده» و بالعکس"""
@@ -56,14 +60,28 @@ class TaskEntity:
 
     @staticmethod
     def _validate_and_clean_title(raw_title: str) -> str:
-        if not raw_title or not raw_title.strip():
+        if not isinstance(raw_title, str) or not raw_title.strip():
             raise ValueError("عنوان وظیفه نمی‌تواند خالی یا صرفاً فاصله باشد.")
-        return raw_title.strip()
+        cleaned = raw_title.strip()
+        if len(cleaned) < TITLE_MIN_LENGTH:
+            raise ValueError(f"عنوان وظیفه باید حداقل {TITLE_MIN_LENGTH} کاراکتر باشد.")
+        if len(cleaned) > TITLE_MAX_LENGTH:
+            raise ValueError(f"عنوان وظیفه نمی‌تواند بیش از {TITLE_MAX_LENGTH} کاراکتر باشد.")
+        return cleaned
 
     @staticmethod
-    def _clean_description(raw_desc: Optional[str]) -> Optional[str]:
-        if raw_desc is not None:
-            cleaned = raw_desc.strip()
-            return cleaned if cleaned else None
-        return None
+    def _validate_and_clean_description(raw_desc: Optional[str]) -> Optional[str]:
+        if raw_desc is None:
+            return None
+        if not isinstance(raw_desc, str):
+            raise ValueError("توضیحات وظیفه باید از نوع متن باشد.")
+        if raw_desc == "":
+            return None
+        # جلوگیری از پذیرش توضیحات به صورت اسپیس خالی: رد رشته‌های غیرتهی که فقط فاصله دارند
+        if not raw_desc.strip():
+            raise ValueError("توضیحات وظیفه نمی‌تواند صرفاً شامل کاراکترهای فاصله باشد.")
+        cleaned = raw_desc.strip()
+        if len(cleaned) > DESCRIPTION_MAX_LENGTH:
+            raise ValueError(f"توضیحات وظیفه نمی‌تواند بیش از {DESCRIPTION_MAX_LENGTH} کاراکتر باشد.")
+        return cleaned
 # ==========================================

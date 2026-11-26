@@ -29,7 +29,7 @@
         <!-- ========================================== -->
 
         <main class="main-layout">
-            <!-- ۲. بخش فرم ایجاد وظیفه جدید و اعتبارسنجی ورودی‌ها {#e67e22, 56} -->
+            <!-- ۲. بخش فرم ایجاد وظیفه جدید و اعتبارسنجی دقیق طول و فاصله {#e67e22, 70} -->
             <!-- ========================================== -->
             <section class="card form-card" aria-labelledby="form-heading">
                 <div class="card-header">
@@ -37,13 +37,16 @@
                     <h2 id="form-heading" class="card-title">ایجاد وظیفه جدید</h2>
                 </div>
                 
-                <!-- غیرفعال‌سازی پاپ‌آپ پیش‌فرض مرورگر: مدیریت یکپارچه خطاها با استایل سفارشی -->
+                <!-- غیرفعال‌سازی پاپ‌آپ پیش‌فرض مرورگر: مدیریت یکپارچه خطاها و محدودیت طول -->
                 <form id="task-form" novalidate>
                     <div class="form-group">
-                        <label for="task-title" class="form-label">
-                            عنوان وظیفه <span class="required-star" aria-hidden="true">*</span>
-                        </label>
-                        <div id="title-hint" class="hint-text">عنوان وظیفه الزامی است و نباید بیش از ۱۵۰ کاراکتر باشد.</div>
+                        <div class="label-row">
+                            <label for="task-title" class="form-label">
+                                عنوان وظیفه <span class="required-star" aria-hidden="true">*</span>
+                            </label>
+                            <span id="title-counter" class="char-counter" aria-live="off">۰ / ۱۰۰</span>
+                        </div>
+                        <div id="title-hint" class="hint-text">عنوان وظیفه الزامی است (حداقل ۳ و حداکثر ۱۰۰ کاراکتر، بدون فاصله خالی).</div>
                         <input 
                             type="text" 
                             id="task-title" 
@@ -51,8 +54,8 @@
                             class="form-input" 
                             placeholder="مثال: طراحی دیاگرام معماری سیستم..." 
                             required
-                            minlength="1"
-                            maxlength="150"
+                            minlength="3"
+                            maxlength="100"
                             autocomplete="off"
                             aria-invalid="false"
                             aria-describedby="title-hint"
@@ -61,20 +64,31 @@
                         <!-- تضمین دسترس‌پذیری خطا: استفاده از آیکون و متن همزمان به جای تکیه صرف بر رنگ -->
                         <div id="title-error" class="error-msg">
                             <span class="error-icon" role="img" aria-label="خطا">⚠️</span>
-                            <span>لطفاً عنوان وظیفه را وارد کنید (نمی‌تواند خالی یا فاصله باشد).</span>
+                            <span id="title-error-text">لطفاً عنوان معتبر وارد کنید (حداقل ۳ و حداکثر ۱۰۰ کاراکتر).</span>
                         </div>
                     </div>
 
                     <div class="form-group">
-                        <label for="task-desc" class="form-label">توضیحات (اختیاری)</label>
+                        <div class="label-row">
+                            <label for="task-desc" class="form-label">توضیحات (اختیاری)</label>
+                            <span id="desc-counter" class="char-counter" aria-live="off">۰ / ۵۰۰</span>
+                        </div>
+                        <div id="desc-hint" class="hint-text">توضیحات اختیاری است؛ حداکثر ۵۰۰ کاراکتر و نمی‌تواند صرفاً شامل فاصله (اسپیس) باشد.</div>
                         <textarea 
                             id="task-desc" 
                             name="description" 
                             class="form-textarea" 
                             rows="3" 
                             placeholder="جزئیات و نکات تکمیلی مربوط به این وظیفه..."
-                            maxlength="1000"
+                            maxlength="500"
+                            aria-invalid="false"
+                            aria-describedby="desc-hint"
+                            data-error="desc-error"
                         ></textarea>
+                        <div id="desc-error" class="error-msg">
+                            <span class="error-icon" role="img" aria-label="خطا">⚠️</span>
+                            <span id="desc-error-text">توضیحات نمی‌تواند صرفاً شامل کاراکترهای فاصله باشد.</span>
+                        </div>
                     </div>
 
                     <div class="form-actions">

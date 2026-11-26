@@ -174,7 +174,7 @@ body {
 }
 /* ========================================== */
 
-/* ۳. استایل کارت‌های اصلی، فرم و قوانین اعتبارسنجی (Cards & Forms) {#e67e22, 110} */
+/* ۳. استایل کارت‌های اصلی، فرم و قوانین اعتبارسنجی (Cards & Forms) {#e67e22, 139} */
 /* ========================================== */
 .card {
     background: linear-gradient(180deg, #212C4D 0%, var(--c-oxford) 100%);
@@ -251,14 +251,43 @@ body {
         0 0 0 3px rgba(91, 192, 222, 0.25);
 }
 
-/* جلوگیری از نمایش خطای زودهنگام: اعمال استایل خطا فقط پس از تعامل کاربر */
-:is(.form-input:user-invalid, .form-input.user-invalid-fallback) {
+/* جلوگیری از نمایش خطای زودهنگام: اعمال استایل خطا فقط پس از تعامل کاربر برای ورودی و توضیحات */
+:is(.form-input:user-invalid, .form-input.user-invalid-fallback, .form-textarea:user-invalid, .form-textarea.user-invalid-fallback) {
     border-color: var(--danger-border);
     background-color: var(--danger-bg);
 }
 
-.form-input:user-valid:not(:placeholder-shown) {
+.form-input:user-valid:not(:placeholder-shown),
+.form-textarea:user-valid:not(:placeholder-shown) {
     border-color: var(--success-border);
+}
+
+.label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.char-counter {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: rgba(11, 19, 43, 0.5);
+    padding: 0.15rem 0.55rem;
+    border-radius: 6px;
+    border: 1px solid rgba(91, 192, 222, 0.25);
+}
+
+.char-counter.limit-warning {
+    color: var(--c-amber);
+    border-color: rgba(217, 119, 6, 0.55);
+}
+
+.char-counter.limit-error {
+    color: var(--danger);
+    border-color: var(--danger-border);
+    background: var(--danger-bg);
 }
 
 .error-msg {
@@ -275,8 +304,8 @@ body {
     border-radius: var(--radius-sm);
 }
 
-:is(.form-input:user-invalid, .form-input.user-invalid-fallback) + .error-msg,
-.form-group:has(:is(.form-input:user-invalid, .form-input.user-invalid-fallback)) .error-msg {
+:is(.form-input:user-invalid, .form-input.user-invalid-fallback, .form-textarea:user-invalid, .form-textarea.user-invalid-fallback) + .error-msg,
+.form-group:has(:is(.form-input:user-invalid, .form-input.user-invalid-fallback, .form-textarea:user-invalid, .form-textarea.user-invalid-fallback)) .error-msg {
     display: flex;
 }
 

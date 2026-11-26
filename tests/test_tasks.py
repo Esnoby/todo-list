@@ -1,4 +1,4 @@
-# ۰. فراخوانی ابزارهای آزمون Pytest، کلاینت تست و ماژول‌های برنامه {#2ecc71, 14}
+# ۰. فراخوانی ابزارهای آزمون Pytest، کلاینت تست و ماژول‌های برنامه {#2ecc71, 20}
 # ==========================================
 import pytest
 from fastapi.testclient import TestClient
@@ -8,7 +8,13 @@ from sqlalchemy.pool import StaticPool
 
 from app.main import app
 from app.infrastructure.database import Base, get_db
-from app.domain.entities import TaskEntity, TaskNotFoundError
+from app.domain.entities import (
+    TaskEntity,
+    TaskNotFoundError,
+    TITLE_MIN_LENGTH,
+    TITLE_MAX_LENGTH,
+    DESCRIPTION_MAX_LENGTH,
+)
 from app.domain.interfaces import ITaskRepository
 from app.infrastructure.sqlite_repository import SQLiteTaskRepository
 from app.services.task_service import TaskService
@@ -89,7 +95,7 @@ class InMemoryTaskRepository(ITaskRepository):
         return False
 # ==========================================
 
-# ۳. آزمون‌های واحد لایه دامنه و سرویس بیزینس (Unit Tests) {#9b59b6, 39}
+# ۳. آزمون‌های واحد لایه دامنه و سرویس بیزینس (Unit Tests) {#9b59b6, 51}
 # ==========================================
 def test_domain_entity_validation_empty_title():
     """تست سطح دامنه: جلوگیری از ایجاد وظیفه با عنوان خالی"""
@@ -103,6 +109,18 @@ def test_domain_entity_validation_whitespace_title():
     # اطمینان از رد شدن رشته‌های متشکل از کاراکترهای فاصله
     with pytest.raises(ValueError):
         TaskEntity(id=None, title="     ")
+
+
+def test_domain_entity_validation_length_and_whitespace_description():
+    """تست سطح دامنه: بررسی حداقل و حداکثر طول عنوان/توضیحات و رد توضیحات اسپیس خالی"""
+    with pytest.raises(ValueError):
+        TaskEntity(id=None, title="اب")
+    with pytest.raises(ValueError):
+        TaskEntity(id=None, title="الف" * (TITLE_MAX_LENGTH + 1))
+    with pytest.raises(ValueError):
+        TaskEntity(id=None, title="عنوان معتبر", description="    ")
+    with pytest.raises(ValueError):
+        TaskEntity(id=None, title="عنوان معتبر", description="ت" * (DESCRIPTION_MAX_LENGTH + 1))
 
 
 def test_service_with_in_memory_repo_lsp():
@@ -130,7 +148,7 @@ def test_service_with_in_memory_repo_lsp():
         service.delete_task(1)
 # ==========================================
 
-# ۴. آزمون‌های یکپارچگی قابلیت‌های اسپرینت اول (Sprint 1 Regression Tests) {#e67e22, 64}
+# ۴. آزمون‌های یکپارچگی قابلیت‌های اسپرینت اول و اعتبارسنجی دقیق طول و فاصله {#e67e22, 79}
 # ==========================================
 def test_api_create_task_success():
     """تست ثبت موفق وظیفه جدید از طریق API"""
@@ -182,6 +200,21 @@ def test_api_create_task_validation_whitespace_only():
     assert response.status_code == 422
 
 
+def test_api_create_task_validation_length_and_whitespace_description():
+    """تست رد شدن عنوان کوتاه/طولانی و جلوگیری از پذیرش توضیحات به صورت اسپیس خالی"""
+    assert client.post("/api/tasks", json={"title": "  اب  "}).status_code == 422
+    assert client.post("/api/tasks", json={"title": "ا" * (TITLE_MAX_LENGTH + 1)}).status_code == 422
+    assert client.post("/api/tasks", json={"title": "عنوان معتبر", "description": "     "}).status_code == 422
+    assert client.post(
+        "/api/tasks",
+        json={"title": "عنوان معتبر", "description": "ب" * (DESCRIPTION_MAX_LENGTH + 1)}
+    ).status_code == 422
+
+    # بررسی پذیرش عنوان دقیقاً در مرز حداقل طول مجاز
+    boundary_ok = client.post("/api/tasks", json={"title": "ت" * TITLE_MIN_LENGTH})
+    assert boundary_ok.status_code == 201
+
+
 def test_api_list_tasks():
     """تست مشاهده لیست وظایف ثبت‌شده"""
     # بررسی ترتیب نزولی نمایش وظایف (قرارگیری جدیدترین وظیفه در ابتدای لیست)
@@ -196,7 +229,7 @@ def test_api_list_tasks():
     assert tasks[1]["title"] == "وظیفه ۱"
 # ==========================================
 
-# ۵. آزمون‌های یکپارچگی قابلیت‌های اسپرینت دوم: ویرایش، تغییر وضعیت، حذف و خطاها {#1abc9c, 110}
+# ۵. آزمون‌های یکپارچگی قابلیت‌های اسپرینت دوم: ویرایش، تغییر وضعیت، حذف و خطاها {#1abc9c, 118}
 # ==========================================
 def test_api_update_task_success():
     """تست ویرایش موفق عنوان و توضیحات یک وظیفه ثبت‌شده"""
@@ -215,20 +248,27 @@ def test_api_update_task_success():
     assert updated["description"] == "توضیح ویرایش‌شده"
 
 
-def test_api_update_task_validation_empty_or_whitespace_title():
-    """تست جلوگیری از ویرایش وظیفه با عنوان جدید خالی یا صرفاً فاصله"""
-    # اطمینان از رد شدن عنوان نامعتبر با کد ۴۲۲ و دست‌نخورده ماندن عنوان قبلی در دیتابیس
-    create_res = client.post("/api/tasks", json={"title": "عنوان معتبر اولیه"})
+def test_api_update_task_validation_invalid_title_or_whitespace_desc():
+    """تست جلوگیری از ویرایش وظیفه با عنوان نامعتبر، نقض طول یا توضیحات اسپیس خالی"""
+    create_res = client.post("/api/tasks", json={"title": "عنوان معتبر اولیه", "description": "توضیح اولیه"})
     task_id = create_res.json()["id"]
 
-    res_empty = client.put(f"/api/tasks/{task_id}", json={"title": ""})
-    assert res_empty.status_code == 422
-
-    res_space = client.put(f"/api/tasks/{task_id}", json={"title": "     "})
-    assert res_space.status_code == 422
+    assert client.put(f"/api/tasks/{task_id}", json={"title": ""}).status_code == 422
+    assert client.put(f"/api/tasks/{task_id}", json={"title": "     "}).status_code == 422
+    assert client.put(f"/api/tasks/{task_id}", json={"title": "اب"}).status_code == 422
+    assert client.put(f"/api/tasks/{task_id}", json={"title": "س" * (TITLE_MAX_LENGTH + 1)}).status_code == 422
+    assert client.put(
+        f"/api/tasks/{task_id}",
+        json={"title": "عنوان معتبر جدید", "description": "    "}
+    ).status_code == 422
+    assert client.put(
+        f"/api/tasks/{task_id}",
+        json={"title": "عنوان معتبر جدید", "description": "پ" * (DESCRIPTION_MAX_LENGTH + 1)}
+    ).status_code == 422
 
     tasks = client.get("/api/tasks").json()
     assert tasks[0]["title"] == "عنوان معتبر اولیه"
+    assert tasks[0]["description"] == "توضیح اولیه"
 
 
 def test_api_update_nonexistent_task_returns_404():
@@ -236,6 +276,7 @@ def test_api_update_nonexistent_task_returns_404():
     # بررسی بازگشت کد خطای ۴۰۴ هنگام ارسال درخواست ویرایش برای شناسه ناموجود
     response = client.put("/api/tasks/9999", json={"title": "عنوان جدید"})
     assert response.status_code == 404
+    assert client.put("/api/tasks/0", json={"title": "عنوان جدید"}).status_code == 422
 
 
 def test_api_toggle_task_status_both_directions():

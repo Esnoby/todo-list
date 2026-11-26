@@ -1,7 +1,7 @@
 # ۰. فراخوانی ابزارهای مسیریابی FastAPI، اسکیماها و وابستگی‌ها {#2ecc71, 15}
 # ==========================================
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Path, status
 from app.domain.entities import TaskNotFoundError
 from app.domain.interfaces import ITaskService
 from app.schemas.task_schema import (
@@ -70,8 +70,8 @@ def list_tasks(
     description="به‌روزرسانی عنوان و توضیحات یک وظیفه ثبت‌شده همراه با اعتبارسنجی عنوان جدید"
 )
 def update_task(
-    task_id: int,
     task_in: TaskUpdateSchema,
+    task_id: int = Path(..., ge=1, description="شناسه یکتای مثبت وظیفه"),
     service: ITaskService = Depends(get_task_service)
 ) -> TaskResponseSchema:
     try:
@@ -105,7 +105,7 @@ def update_task(
     description="تغییر وضعیت وظیفه از «انجام‌نشده» به «انجام‌شده» و بالعکس"
 )
 def toggle_task_status(
-    task_id: int,
+    task_id: int = Path(..., ge=1, description="شناسه یکتای مثبت وظیفه"),
     service: ITaskService = Depends(get_task_service)
 ) -> TaskResponseSchema:
     try:
@@ -130,7 +130,7 @@ def toggle_task_status(
     description="حذف دائمی یک وظیفه از پایگاه داده و مدیریت خطای وظیفه ناموجود"
 )
 def delete_task(
-    task_id: int,
+    task_id: int = Path(..., ge=1, description="شناسه یکتای مثبت وظیفه"),
     service: ITaskService = Depends(get_task_service)
 ) -> TaskDeleteResponseSchema:
     try:

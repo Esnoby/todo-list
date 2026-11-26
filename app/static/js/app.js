@@ -1,10 +1,16 @@
-// ۰. مقداردهی اولیه عناصر DOM و انتخابگرهای صفحه {#2ecc71, 13}
+// ۰. مقداردهی اولیه عناصر DOM، ثابت‌های طول و انتخابگرهای صفحه {#2ecc71, 19}
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
+    const TITLE_MIN_LENGTH = 3;
+    const TITLE_MAX_LENGTH = 100;
+    const DESC_MAX_LENGTH = 500;
+
     // کش کردن مراجع عناصر صفحه: جلوگیری از پیمایش تکراری درخت DOM در رویدادها
     const taskForm = document.getElementById('task-form');
     const titleInput = document.getElementById('task-title');
     const descInput = document.getElementById('task-desc');
+    const titleCounter = document.getElementById('title-counter');
+    const descCounter = document.getElementById('desc-counter');
     const submitBtn = document.getElementById('submit-btn');
     const tasksContainer = document.getElementById('tasks-container');
     const taskCountBadge = document.getElementById('task-count-badge');
@@ -13,8 +19,43 @@ document.addEventListener('DOMContentLoaded', () => {
     const alertBanner = document.getElementById('alert-banner');
 // ==========================================
 
-// ۱. همگام‌سازی وضعیت دسترس‌پذیری (ARIA) با اعتبارسنجی فیلدها {#9b59b6, 33}
+// ۱. اعتبارسنجی یکپارچه طول کاراکترها، جلوگیری از اسپیس خالی و همگام‌سازی ARIA {#9b59b6, 105}
 // ==========================================
+    const toPersianDigits = (value) => String(value).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+
+    const updateCharCounter = (el, counterEl, maxLen) => {
+        if (!el || !counterEl) return;
+        const len = el.value.trim().length;
+        counterEl.textContent = `${toPersianDigits(len)} / ${toPersianDigits(maxLen)}`;
+        counterEl.classList.toggle('limit-warning', len >= Math.floor(maxLen * 0.85) && len <= maxLen);
+        counterEl.classList.toggle('limit-error', len > maxLen);
+    };
+
+    const getTitleValidationError = (rawValue) => {
+        const trimmed = rawValue ? rawValue.trim() : '';
+        if (!trimmed) {
+            return 'عنوان وظیفه نمی‌تواند خالی یا شامل صرفاً کاراکترهای فاصله باشد.';
+        }
+        if (trimmed.length < TITLE_MIN_LENGTH) {
+            return `عنوان وظیفه باید حداقل ${toPersianDigits(TITLE_MIN_LENGTH)} کاراکتر باشد.`;
+        }
+        if (trimmed.length > TITLE_MAX_LENGTH) {
+            return `عنوان وظیفه نمی‌تواند بیش از ${toPersianDigits(TITLE_MAX_LENGTH)} کاراکتر باشد.`;
+        }
+        return '';
+    };
+
+    const getDescriptionValidationError = (rawValue) => {
+        if (!rawValue) return '';
+        if (!rawValue.trim()) {
+            return 'توضیحات نمی‌تواند صرفاً شامل کاراکترهای فاصله (اسپیس) باشد.';
+        }
+        if (rawValue.trim().length > DESC_MAX_LENGTH) {
+            return `توضیحات نمی‌تواند بیش از ${toPersianDigits(DESC_MAX_LENGTH)} کاراکتر باشد.`;
+        }
+        return '';
+    };
+
     // اتصال پویا شناسه پیام خطا به aria-describedby تنها در زمان نامعتبر بودن فیلد
     const linkError = (el, shown) => {
         const errorId = el.dataset.error;
@@ -27,25 +68,62 @@ document.addEventListener('DOMContentLoaded', () => {
         else el.removeAttribute('aria-describedby');
     };
 
-    // انطباق با استانداردهای صفحه‌خوان‌ها: به‌روزرسانی پویا ویژگی aria-invalid و کلاس پشتیبان
-    const setFieldValidity = (el, forceInvalid = false) => {
-        if (!el) return;
-        const isInvalid = forceInvalid || !el.checkValidity() || !el.value.trim();
-        el.classList.toggle('user-invalid-fallback', isInvalid);
-        el.setAttribute('aria-invalid', isInvalid ? 'true' : 'false');
-        linkError(el, isInvalid);
+    // به‌روزرسانی همزمان اعتبارسنجی بومی مرورگر، پیام خطای دقیق و وضعیت صفحه‌خوان‌ها
+    const validateControl = (el, type, showVisualError = false, errorTextEl = null) => {
+        if (!el) return true;
+        const errorMsg = type === 'title'
+            ? getTitleValidationError(el.value)
+            : getDescriptionValidationError(el.value);
+
+        el.setCustomValidity(errorMsg);
+        const isInvalid = Boolean(errorMsg);
+
+        if (errorTextEl && errorMsg) {
+            errorTextEl.textContent = errorMsg;
+        }
+
+        if (showVisualError) {
+            el.classList.toggle('user-invalid-fallback', isInvalid);
+            el.setAttribute('aria-invalid', isInvalid ? 'true' : 'false');
+            linkError(el, isInvalid);
+        } else if (!isInvalid) {
+            el.classList.remove('user-invalid-fallback');
+            el.setAttribute('aria-invalid', 'false');
+            linkError(el, false);
+        }
+        return !isInvalid;
     };
 
-    titleInput.addEventListener('blur', () => {
-        if (titleInput.matches(':user-invalid') || (titleInput.value !== '' && !titleInput.value.trim())) {
-            setFieldValidity(titleInput, true);
-        }
-    });
-    titleInput.addEventListener('input', () => {
-        if (titleInput.getAttribute('aria-invalid') === 'true' && titleInput.value.trim().length > 0) {
-            setFieldValidity(titleInput, false);
-        }
-    });
+    const bindValidationHandlers = (titleEl, titleErrTextEl, titleCounterEl, descEl, descErrTextEl, descCounterEl) => {
+        updateCharCounter(titleEl, titleCounterEl, TITLE_MAX_LENGTH);
+        updateCharCounter(descEl, descCounterEl, DESC_MAX_LENGTH);
+
+        titleEl.addEventListener('input', () => {
+            updateCharCounter(titleEl, titleCounterEl, TITLE_MAX_LENGTH);
+            const hasActiveError = titleEl.getAttribute('aria-invalid') === 'true' || titleEl.matches(':user-invalid');
+            validateControl(titleEl, 'title', hasActiveError, titleErrTextEl);
+        });
+        titleEl.addEventListener('blur', () => {
+            if (titleEl.value.length > 0 || titleEl.matches(':user-invalid')) {
+                validateControl(titleEl, 'title', true, titleErrTextEl);
+            }
+        });
+
+        descEl.addEventListener('input', () => {
+            updateCharCounter(descEl, descCounterEl, DESC_MAX_LENGTH);
+            const hasActiveError = descEl.getAttribute('aria-invalid') === 'true' || descEl.matches(':user-invalid');
+            validateControl(descEl, 'desc', hasActiveError, descErrTextEl);
+        });
+        descEl.addEventListener('blur', () => {
+            if (descEl.value.length > 0 || descEl.matches(':user-invalid')) {
+                validateControl(descEl, 'desc', true, descErrTextEl);
+            }
+        });
+    };
+
+    const mainTitleErrorText = document.getElementById('title-error-text');
+    const mainDescErrorText = document.getElementById('desc-error-text');
+    bindValidationHandlers(titleInput, mainTitleErrorText, titleCounter, descInput, mainDescErrorText, descCounter);
 // ==========================================
 
 // ۲. توابع کمکی نمایش اعلان‌ها و فرمت‌بندی تاریخ شمسی {#3498db, 31}
@@ -177,7 +255,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۵. ساخت فرم ویرایش درجا (Inline Edit) در داخل کارت وظیفه {#9b59b6, 106}
+// ۵. ساخت فرم ویرایش درجا (Inline Edit) در داخل کارت وظیفه {#9b59b6, 146}
 // ==========================================
     const openInlineEdit = (task, taskCard) => {
         taskCard.innerHTML = '';
@@ -189,23 +267,32 @@ document.addEventListener('DOMContentLoaded', () => {
         const titleGroup = document.createElement('div');
         titleGroup.className = 'form-group';
 
+        const titleLabelRow = document.createElement('div');
+        titleLabelRow.className = 'label-row';
+
         const titleLabel = document.createElement('label');
         titleLabel.className = 'form-label';
         titleLabel.htmlFor = `edit-title-${task.id}`;
         titleLabel.innerHTML = `ویرایش عنوان وظیفه #${task.id} <span class="required-star" aria-hidden="true">*</span>`;
 
+        const editTitleCounter = document.createElement('span');
+        editTitleCounter.className = 'char-counter';
+
+        titleLabelRow.appendChild(titleLabel);
+        titleLabelRow.appendChild(editTitleCounter);
+
         const titleHint = document.createElement('div');
         titleHint.id = `edit-hint-${task.id}`;
         titleHint.className = 'hint-text';
-        titleHint.textContent = 'عنوان جدید نمی‌تواند خالی یا صرفاً فاصله باشد.';
+        titleHint.textContent = 'عنوان جدید الزامی است (حداقل ۳ و حداکثر ۱۰۰ کاراکتر، بدون فاصله خالی).';
 
         const editTitleInput = document.createElement('input');
         editTitleInput.type = 'text';
         editTitleInput.id = `edit-title-${task.id}`;
         editTitleInput.className = 'form-input';
         editTitleInput.required = true;
-        editTitleInput.minLength = 1;
-        editTitleInput.maxLength = 150;
+        editTitleInput.minLength = TITLE_MIN_LENGTH;
+        editTitleInput.maxLength = TITLE_MAX_LENGTH;
         editTitleInput.value = task.title;
         editTitleInput.setAttribute('aria-invalid', 'false');
         editTitleInput.setAttribute('aria-describedby', `edit-hint-${task.id}`);
@@ -214,16 +301,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const titleError = document.createElement('div');
         titleError.id = `edit-error-${task.id}`;
         titleError.className = 'error-msg';
-        titleError.innerHTML = `<span class="error-icon" role="img" aria-label="خطا">⚠️</span><span>عنوان جدید وظیفه نمی‌تواند خالی یا صرفاً فاصله باشد.</span>`;
+        const titleErrorText = document.createElement('span');
+        titleErrorText.textContent = 'عنوان جدید وظیفه معتبر نیست.';
+        titleError.innerHTML = `<span class="error-icon" role="img" aria-label="خطا">⚠️</span>`;
+        titleError.appendChild(titleErrorText);
 
-        editTitleInput.addEventListener('blur', () => {
-            if (!editTitleInput.value.trim()) setFieldValidity(editTitleInput, true);
-        });
-        editTitleInput.addEventListener('input', () => {
-            if (editTitleInput.value.trim().length > 0) setFieldValidity(editTitleInput, false);
-        });
-
-        titleGroup.appendChild(titleLabel);
+        titleGroup.appendChild(titleLabelRow);
         titleGroup.appendChild(titleHint);
         titleGroup.appendChild(editTitleInput);
         titleGroup.appendChild(titleError);
@@ -231,20 +314,49 @@ document.addEventListener('DOMContentLoaded', () => {
         const descGroup = document.createElement('div');
         descGroup.className = 'form-group';
 
+        const descLabelRow = document.createElement('div');
+        descLabelRow.className = 'label-row';
+
         const descLabel = document.createElement('label');
         descLabel.className = 'form-label';
         descLabel.htmlFor = `edit-desc-${task.id}`;
         descLabel.textContent = 'ویرایش توضیحات (اختیاری)';
 
+        const editDescCounter = document.createElement('span');
+        editDescCounter.className = 'char-counter';
+
+        descLabelRow.appendChild(descLabel);
+        descLabelRow.appendChild(editDescCounter);
+
+        const descHint = document.createElement('div');
+        descHint.id = `edit-desc-hint-${task.id}`;
+        descHint.className = 'hint-text';
+        descHint.textContent = 'حداکثر ۵۰۰ کاراکتر؛ نمی‌تواند صرفاً شامل فاصله (اسپیس) باشد.';
+
         const editDescInput = document.createElement('textarea');
         editDescInput.id = `edit-desc-${task.id}`;
         editDescInput.className = 'form-textarea';
         editDescInput.rows = 2;
-        editDescInput.maxLength = 1000;
+        editDescInput.maxLength = DESC_MAX_LENGTH;
         editDescInput.value = task.description || '';
+        editDescInput.setAttribute('aria-invalid', 'false');
+        editDescInput.setAttribute('aria-describedby', `edit-desc-hint-${task.id}`);
+        editDescInput.dataset.error = `edit-desc-error-${task.id}`;
 
-        descGroup.appendChild(descLabel);
+        const descError = document.createElement('div');
+        descError.id = `edit-desc-error-${task.id}`;
+        descError.className = 'error-msg';
+        const descErrorText = document.createElement('span');
+        descErrorText.textContent = 'توضیحات نمی‌تواند صرفاً شامل کاراکترهای فاصله باشد.';
+        descError.innerHTML = `<span class="error-icon" role="img" aria-label="خطا">⚠️</span>`;
+        descError.appendChild(descErrorText);
+
+        descGroup.appendChild(descLabelRow);
+        descGroup.appendChild(descHint);
         descGroup.appendChild(editDescInput);
+        descGroup.appendChild(descError);
+
+        bindValidationHandlers(editTitleInput, titleErrorText, editTitleCounter, editDescInput, descErrorText, editDescCounter);
 
         const actionsDiv = document.createElement('div');
         actionsDiv.className = 'inline-edit-actions';
@@ -269,13 +381,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
         editForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const cleanedTitle = editTitleInput.value ? editTitleInput.value.trim() : '';
-            if (!cleanedTitle) {
-                setFieldValidity(editTitleInput, true);
+            const isTitleValid = validateControl(editTitleInput, 'title', true, titleErrorText);
+            const isDescValid = validateControl(editDescInput, 'desc', true, descErrorText);
+            if (!isTitleValid) {
                 editTitleInput.focus();
-                showAlert('عنوان جدید وظیفه نمی‌تواند خالی یا صرفاً فاصله باشد.', 'error');
+                showAlert(getTitleValidationError(editTitleInput.value), 'error');
                 return;
             }
+            if (!isDescValid) {
+                editDescInput.focus();
+                showAlert(getDescriptionValidationError(editDescInput.value), 'error');
+                return;
+            }
+            const cleanedTitle = editTitleInput.value.trim();
             const cleanedDesc = editDescInput.value ? editDescInput.value.trim() : null;
             await handleUpdateTask(task.id, cleanedTitle, cleanedDesc, saveBtn);
         });
@@ -414,24 +532,28 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۷. مدیریت رویداد ارسال فرم و ثبت وظیفه جدید (POST /api/tasks) {#e74c3c, 60}
+// ۷. مدیریت رویداد ارسال فرم و ثبت وظیفه جدید (POST /api/tasks) {#e74c3c, 67}
 // ==========================================
     taskForm.addEventListener('submit', async (e) => {
         e.preventDefault();
 
-        const rawTitle = titleInput.value;
-        const trimmedTitle = rawTitle ? rawTitle.trim() : '';
+        const isTitleValid = validateControl(titleInput, 'title', true, mainTitleErrorText);
+        const isDescValid = validateControl(descInput, 'desc', true, mainDescErrorText);
 
-        // جلوگیری از ارسال درخواست نامعتبر به سرور: بررسی خالی نبودن عنوان پس از حذف فواصل
-        if (!trimmedTitle) {
-            setFieldValidity(titleInput, true);
+        // جلوگیری از ارسال عنوان نامعتبر، نقض محدودیت طول یا توضیحات صرفاً فاصله به سرور
+        if (!isTitleValid) {
             titleInput.focus();
-            showAlert('لطفاً عنوان وظیفه را وارد نمایید. عنوان نمی‌تواند خالی یا شامل صرفاً کاراکترهای فاصله باشد.', 'error');
+            showAlert(getTitleValidationError(titleInput.value), 'error');
+            return;
+        }
+        if (!isDescValid) {
+            descInput.focus();
+            showAlert(getDescriptionValidationError(descInput.value), 'error');
             return;
         }
 
         const payload = {
-            title: trimmedTitle,
+            title: titleInput.value.trim(),
             description: descInput.value ? descInput.value.trim() : null
         };
 
@@ -459,7 +581,10 @@ document.addEventListener('DOMContentLoaded', () => {
             showAlert(`وظیفه «${createdTask.title}» با موفقیت ذخیره شد.`, 'success');
 
             taskForm.reset();
-            setFieldValidity(titleInput, false);
+            validateControl(titleInput, 'title', false, mainTitleErrorText);
+            validateControl(descInput, 'desc', false, mainDescErrorText);
+            updateCharCounter(titleInput, titleCounter, TITLE_MAX_LENGTH);
+            updateCharCounter(descInput, descCounter, DESC_MAX_LENGTH);
 
             await fetchTasks();
 
