@@ -21,7 +21,7 @@
 * **پایگاه داده:** SQLite + SQLAlchemy ORM (ماندگاری کامل تمامی عملیات ایجاد، ویرایش، تغییر وضعیت و حذف در دیسک محلی)
 * **اعتبارسنجی داده و مدیریت خطا:** Pydantic V2 (اعتبارسنجی دوطرفه ورودی‌ها در ایجاد و ویرایش) و مدیریت استثناهای دامنه (`TaskNotFoundError` با کد وضعیت `404`)
 * **فرانت‌اند:** HTML5 معنایی، CSS3 مدرن (پالت سرمه‌ای کهکشانی، فیروزه‌ای و کهربایی همراه با لبه‌های سه‌بعدی Specular، کلاس `:user-invalid` و دسترس‌پذیری کامل ARIA)، جاوااسکریپت ماژولار و رابط کاربری راست‌چین (RTL) با فونت Vazirmatn
-* **تست خودکار:** Pytest و FastAPI TestClient (پوشش **۱۶ تست واحد، یکپارچگی و رگرسیون** اسپرینت اول و دوم)
+* **تست خودکار:** Pytest و FastAPI TestClient (پوشش **۱۸ تست واحد، یکپارچگی و رگرسیون** اسپرینت اول و دوم)
 * **کنترل نسخه:** Git و GitHub
 
 ---
@@ -55,7 +55,7 @@ todo-list/
 ├── docs/                        # مستندات کامل فرآیند اسکرام به تفکیک اسپرینت‌ها
 │   ├── sprint-1/                # آرشیو مستندات اسپرینت اول (PDF, Word, MD)
 │   └── sprint-2/                # مستندات اسپرینت دوم (PDF, Word, MD)
-├── tests/                       # مجموعه ۱۶ تست خودکار واحد، یکپارچگی و رگرسیون
+├── tests/                       # مجموعه تست‌های خودکار واحد، یکپارچگی و رگرسیون
 │   └── test_tasks.py
 ├── run.py                       # اسکریپت هوشمند یافتن پورت آزاد و اجرای خودکار برنامه
 ├── start.bat                    # اسکریپت راه‌اندازی یک‌کلیکی مخصوص ویندوز
@@ -68,12 +68,16 @@ todo-list/
 ## ۴. اقلام تحویلی اسکرام (Scrum Deliverables)
 
 ### الف) مستندات اسپرینت دوم (`docs/sprint-2/`)
-* [مستند ۱: فهرست محصول به‌روزرسانی‌شده (Updated Product Backlog)](docs/sprint-2/md/1_product_backlog.md)
-* [مستند ۲: فهرست اسپرینت دوم و DoD (Sprint 2 Backlog)](docs/sprint-2/md/2_sprint_backlog.md)
-* [مستند ۳: گزارش ۴ جلسه هماهنگی اسپرینت دوم (Sync Meetings)](docs/sprint-2/md/3_sync_meetings.md)
-* [مستند ۴: گزارش جلسه بازبینی اسپرینت دوم (Sprint 2 Review)](docs/sprint-2/md/4_sprint_review.md)
-* [مستند ۵: گزارش جلسه بازنگری عملکرد اسپرینت دوم (Sprint 2 Retrospective)](docs/sprint-2/md/5_sprint_retrospective.md)
-* [گزارش جامع تجمیعی فاز اول — اسپرینت دوم](<docs/sprint-2/md/گزارش جامع فاز اول (اسپرینت دوم) - سامانه مدیریت وظایف.md>)
+تمام مستندات اسپرینت دوم در سه فرمت **PDF**، **Word (`.docx`)** و **Markdown (`.md`)** در پوشه [`docs/sprint-2/`](docs/sprint-2/) تدوین شده‌اند:
+
+| عنوان مستند (اسپرینت دوم) | نسخه PDF | نسخه Word | نسخه Markdown |
+| :--- | :---: | :---: | :---: |
+| **مستند ۱:** فهرست محصول به‌روزرسانی‌شده (Updated Product Backlog) | [مشاهده PDF](docs/sprint-2/pdf/1_product_backlog.pdf) | [دانلود Word](docs/sprint-2/word/1_product_backlog.docx) | [مشاهده MD](docs/sprint-2/md/1_product_backlog.md) |
+| **مستند ۲:** فهرست اسپرینت دوم و DoD (Sprint 2 Backlog) | [مشاهده PDF](docs/sprint-2/pdf/2_sprint_backlog.pdf) | [دانلود Word](docs/sprint-2/word/2_sprint_backlog.docx) | [مشاهده MD](docs/sprint-2/md/2_sprint_backlog.md) |
+| **مستند ۳:** گزارش جلسات هماهنگی تیم (Sync Meetings) | [مشاهده PDF](docs/sprint-2/pdf/3_sync_meetings.pdf) | [دانلود Word](docs/sprint-2/word/3_sync_meetings.docx) | [مشاهده MD](docs/sprint-2/md/3_sync_meetings.md) |
+| **مستند ۴:** گزارش جلسه بازبینی اسپرینت دوم (Sprint 2 Review) | [مشاهده PDF](docs/sprint-2/pdf/4_sprint_review.pdf) | [دانلود Word](docs/sprint-2/word/4_sprint_review.docx) | [مشاهده MD](docs/sprint-2/md/4_sprint_review.md) |
+| **مستند ۵:** گزارش جلسه بازنگری عملکرد (Sprint 2 Retrospective) | [مشاهده PDF](docs/sprint-2/pdf/5_sprint_retrospective.pdf) | [دانلود Word](docs/sprint-2/word/5_sprint_retrospective.docx) | [مشاهده MD](docs/sprint-2/md/5_sprint_retrospective.md) |
+| **گزارش جامع تجمیعی فاز اول (اسپرینت دوم)** | [مشاهده PDF](<docs/sprint-2/pdf/گزارش جامع فاز اول (اسپرینت دوم) - سامانه مدیریت وظایف.pdf>) | [دانلود Word](<docs/sprint-2/word/گزارش جامع فاز اول (اسپرینت دوم) - سامانه مدیریت وظایف.docx>) | [مشاهده MD](<docs/sprint-2/md/گزارش جامع فاز اول (اسپرینت دوم) - سامانه مدیریت وظایف.md>) |
 
 ### ب) آرشیو مستندات اسپرینت اول (`docs/sprint-1/`)
 تمام مستندات اسپرینت اول در سه فرمت **PDF**، **Word (`.docx`)** و **Markdown (`.md`)** در پوشه [`docs/sprint-1/`](docs/sprint-1/) آرشیو شده‌اند:
@@ -112,6 +116,6 @@ todo-list/
 ---
 
 ## ۶. اجرای تست‌های خودکار و رگرسیون (Automated Tests)
-برای اجرای تمام **۱۶ تست واحد، یکپارچگی و رگرسیون** پروژه با Pytest:
+برای اجرای تمام **۱۸ تست واحد، یکپارچگی و رگرسیون** پروژه با Pytest:
 * **روش یک‌کلیکی در ویندوز:** دبل‌کلیک بر روی فایل **`run_tests.bat`**
 * **روش ترمینال:** `pytest -v` (یا `.venv\Scripts\python -m pytest -v`)
