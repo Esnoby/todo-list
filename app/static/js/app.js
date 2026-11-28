@@ -1,10 +1,16 @@
-// ۰. مقداردهی اولیه عناصر DOM و انتخابگرهای صفحه {#2ecc71, 13}
+// ۰. مقداردهی اولیه عناصر DOM، ثابت‌های طول و انتخابگرهای صفحه {#2ecc71, 19}
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
+    const TITLE_MIN_LENGTH = 3;
+    const TITLE_MAX_LENGTH = 100;
+    const DESC_MAX_LENGTH = 500;
+
     // کش کردن مراجع عناصر صفحه: جلوگیری از پیمایش تکراری درخت DOM در رویدادها
     const taskForm = document.getElementById('task-form');
     const titleInput = document.getElementById('task-title');
     const descInput = document.getElementById('task-desc');
+    const titleCounter = document.getElementById('title-counter');
+    const descCounter = document.getElementById('desc-counter');
     const submitBtn = document.getElementById('submit-btn');
     const tasksContainer = document.getElementById('tasks-container');
     const taskCountBadge = document.getElementById('task-count-badge');
@@ -13,26 +19,111 @@ document.addEventListener('DOMContentLoaded', () => {
     const alertBanner = document.getElementById('alert-banner');
 // ==========================================
 
-// ۱. همگام‌سازی وضعیت دسترس‌پذیری (ARIA) با اعتبارسنجی فیلدها {#9b59b6, 20}
+// ۱. اعتبارسنجی یکپارچه طول کاراکترها، جلوگیری از اسپیس خالی و همگام‌سازی ARIA {#9b59b6, 105}
 // ==========================================
-    // انطباق با استانداردهای صفحه‌خوان‌ها: به‌روزرسانی پویا ویژگی aria-invalid
-    const syncAriaInvalid = (el) => {
-        if (!el) return;
-        const isInvalid = !el.checkValidity() || !el.value.trim();
-        if (isInvalid) {
-            el.setAttribute('aria-invalid', 'true');
-        } else {
-            el.removeAttribute('aria-invalid');
-        }
+    const toPersianDigits = (value) => String(value).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+
+    const updateCharCounter = (el, counterEl, maxLen) => {
+        if (!el || !counterEl) return;
+        const len = el.value.trim().length;
+        counterEl.textContent = `${toPersianDigits(len)} / ${toPersianDigits(maxLen)}`;
+        counterEl.classList.toggle('limit-warning', len >= Math.floor(maxLen * 0.85) && len <= maxLen);
+        counterEl.classList.toggle('limit-error', len > maxLen);
     };
 
-    titleInput.addEventListener('blur', () => syncAriaInvalid(titleInput));
-    titleInput.addEventListener('input', () => {
-        // پاک‌سازی فوری وضعیت خطا به محض تایپ مقدار معتبر توسط کاربر
-        if (titleInput.hasAttribute('aria-invalid') && titleInput.value.trim().length > 0) {
-            titleInput.removeAttribute('aria-invalid');
+    const getTitleValidationError = (rawValue) => {
+        const trimmed = rawValue ? rawValue.trim() : '';
+        if (!trimmed) {
+            return 'عنوان وظیفه نمی‌تواند خالی یا شامل صرفاً کاراکترهای فاصله باشد.';
         }
-    });
+        if (trimmed.length < TITLE_MIN_LENGTH) {
+            return `عنوان وظیفه باید حداقل ${toPersianDigits(TITLE_MIN_LENGTH)} کاراکتر باشد.`;
+        }
+        if (trimmed.length > TITLE_MAX_LENGTH) {
+            return `عنوان وظیفه نمی‌تواند بیش از ${toPersianDigits(TITLE_MAX_LENGTH)} کاراکتر باشد.`;
+        }
+        return '';
+    };
+
+    const getDescriptionValidationError = (rawValue) => {
+        if (!rawValue) return '';
+        if (!rawValue.trim()) {
+            return 'توضیحات نمی‌تواند صرفاً شامل کاراکترهای فاصله (اسپیس) باشد.';
+        }
+        if (rawValue.trim().length > DESC_MAX_LENGTH) {
+            return `توضیحات نمی‌تواند بیش از ${toPersianDigits(DESC_MAX_LENGTH)} کاراکتر باشد.`;
+        }
+        return '';
+    };
+
+    // اتصال پویا شناسه پیام خطا به aria-describedby تنها در زمان نامعتبر بودن فیلد
+    const linkError = (el, shown) => {
+        const errorId = el.dataset.error;
+        if (!errorId) return;
+        const ids = (el.getAttribute('aria-describedby') || '')
+            .split(/\s+/)
+            .filter((id) => id && id !== errorId);
+        if (shown) ids.push(errorId);
+        if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+        else el.removeAttribute('aria-describedby');
+    };
+
+    // به‌روزرسانی همزمان اعتبارسنجی بومی مرورگر، پیام خطای دقیق و وضعیت صفحه‌خوان‌ها
+    const validateControl = (el, type, showVisualError = false, errorTextEl = null) => {
+        if (!el) return true;
+        const errorMsg = type === 'title'
+            ? getTitleValidationError(el.value)
+            : getDescriptionValidationError(el.value);
+
+        el.setCustomValidity(errorMsg);
+        const isInvalid = Boolean(errorMsg);
+
+        if (errorTextEl && errorMsg) {
+            errorTextEl.textContent = errorMsg;
+        }
+
+        if (showVisualError) {
+            el.classList.toggle('user-invalid-fallback', isInvalid);
+            el.setAttribute('aria-invalid', isInvalid ? 'true' : 'false');
+            linkError(el, isInvalid);
+        } else if (!isInvalid) {
+            el.classList.remove('user-invalid-fallback');
+            el.setAttribute('aria-invalid', 'false');
+            linkError(el, false);
+        }
+        return !isInvalid;
+    };
+
+    const bindValidationHandlers = (titleEl, titleErrTextEl, titleCounterEl, descEl, descErrTextEl, descCounterEl) => {
+        updateCharCounter(titleEl, titleCounterEl, TITLE_MAX_LENGTH);
+        updateCharCounter(descEl, descCounterEl, DESC_MAX_LENGTH);
+
+        titleEl.addEventListener('input', () => {
+            updateCharCounter(titleEl, titleCounterEl, TITLE_MAX_LENGTH);
+            const hasActiveError = titleEl.getAttribute('aria-invalid') === 'true' || titleEl.matches(':user-invalid');
+            validateControl(titleEl, 'title', hasActiveError, titleErrTextEl);
+        });
+        titleEl.addEventListener('blur', () => {
+            if (titleEl.value.length > 0 || titleEl.matches(':user-invalid')) {
+                validateControl(titleEl, 'title', true, titleErrTextEl);
+            }
+        });
+
+        descEl.addEventListener('input', () => {
+            updateCharCounter(descEl, descCounterEl, DESC_MAX_LENGTH);
+            const hasActiveError = descEl.getAttribute('aria-invalid') === 'true' || descEl.matches(':user-invalid');
+            validateControl(descEl, 'desc', hasActiveError, descErrTextEl);
+        });
+        descEl.addEventListener('blur', () => {
+            if (descEl.value.length > 0 || descEl.matches(':user-invalid')) {
+                validateControl(descEl, 'desc', true, descErrTextEl);
+            }
+        });
+    };
+
+    const mainTitleErrorText = document.getElementById('title-error-text');
+    const mainDescErrorText = document.getElementById('desc-error-text');
+    bindValidationHandlers(titleInput, mainTitleErrorText, titleCounter, descInput, mainDescErrorText, descCounter);
 // ==========================================
 
 // ۲. توابع کمکی نمایش اعلان‌ها و فرمت‌بندی تاریخ شمسی {#3498db, 31}
@@ -91,7 +182,228 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۴. ساخت و رندر ایمن کارت‌های وظایف در رابط کاربری {#e67e22, 66}
+// ۴. عملیات اسپرینت دوم: تغییر وضعیت، ویرایش و حذف وظیفه در سرور {#f1c40f, 71}
+// ==========================================
+    // ارسال درخواست تغییر وضعیت انجام وظیفه (PATCH /api/tasks/{id}/toggle)
+    const handleToggleStatus = async (task, btnEl) => {
+        btnEl.disabled = true;
+        try {
+            const response = await fetch(`/api/tasks/${task.id}/toggle`, {
+                method: 'PATCH',
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!response.ok) {
+                const errData = await response.json().catch(() => ({}));
+                throw new Error(errData.detail || 'خطا در تغییر وضعیت وظیفه.');
+            }
+            const updated = await response.json();
+            showAlert(`وضعیت وظیفه «${updated.title}» به «${updated.status}» تغییر یافت.`, 'success');
+            await fetchTasks();
+        } catch (err) {
+            showAlert(err.message || 'خطا در تغییر وضعیت وظیفه', 'error');
+            await fetchTasks();
+        }
+    };
+
+    // ارسال درخواست ویرایش عنوان و توضیحات وظیفه (PUT /api/tasks/{id})
+    const handleUpdateTask = async (taskId, newTitle, newDesc, submitBtnEl) => {
+        submitBtnEl.disabled = true;
+        try {
+            const response = await fetch(`/api/tasks/${taskId}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    title: newTitle,
+                    description: newDesc
+                })
+            });
+            if (!response.ok) {
+                const errData = await response.json().catch(() => ({}));
+                const errMsg = errData.detail || 'ویرایش وظیفه با خطا مواجه شد.';
+                throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+            }
+            const updated = await response.json();
+            showAlert(`وظیفه #${updated.id} («${updated.title}») با موفقیت ویرایش شد.`, 'success');
+            await fetchTasks();
+        } catch (err) {
+            showAlert(err.message || 'خطا در ویرایش وظیفه', 'error');
+            submitBtnEl.disabled = false;
+        }
+    };
+
+    // ارسال درخواست حذف وظیفه ثبت‌شده (DELETE /api/tasks/{id})
+    const handleDeleteTask = async (task, confirmBtnEl) => {
+        confirmBtnEl.disabled = true;
+        try {
+            const response = await fetch(`/api/tasks/${task.id}`, {
+                method: 'DELETE',
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!response.ok) {
+                const errData = await response.json().catch(() => ({}));
+                throw new Error(errData.detail || 'حذف وظیفه با خطا مواجه شد.');
+            }
+            showAlert(`وظیفه «${task.title}» با موفقیت از پایگاه داده حذف شد.`, 'success');
+            await fetchTasks();
+        } catch (err) {
+            showAlert(err.message || 'خطا در حذف وظیفه', 'error');
+            await fetchTasks();
+        }
+    };
+// ==========================================
+
+// ۵. ساخت فرم ویرایش درجا (Inline Edit) در داخل کارت وظیفه {#9b59b6, 146}
+// ==========================================
+    const openInlineEdit = (task, taskCard) => {
+        taskCard.innerHTML = '';
+
+        const editForm = document.createElement('form');
+        editForm.className = 'inline-edit-form';
+        editForm.noValidate = true;
+
+        const titleGroup = document.createElement('div');
+        titleGroup.className = 'form-group';
+
+        const titleLabelRow = document.createElement('div');
+        titleLabelRow.className = 'label-row';
+
+        const titleLabel = document.createElement('label');
+        titleLabel.className = 'form-label';
+        titleLabel.htmlFor = `edit-title-${task.id}`;
+        titleLabel.innerHTML = `ویرایش عنوان وظیفه #${task.id} <span class="required-star" aria-hidden="true">*</span>`;
+
+        const editTitleCounter = document.createElement('span');
+        editTitleCounter.className = 'char-counter';
+
+        titleLabelRow.appendChild(titleLabel);
+        titleLabelRow.appendChild(editTitleCounter);
+
+        const titleHint = document.createElement('div');
+        titleHint.id = `edit-hint-${task.id}`;
+        titleHint.className = 'hint-text';
+        titleHint.textContent = 'عنوان جدید الزامی است (حداقل ۳ و حداکثر ۱۰۰ کاراکتر، بدون فاصله خالی).';
+
+        const editTitleInput = document.createElement('input');
+        editTitleInput.type = 'text';
+        editTitleInput.id = `edit-title-${task.id}`;
+        editTitleInput.className = 'form-input';
+        editTitleInput.required = true;
+        editTitleInput.minLength = TITLE_MIN_LENGTH;
+        editTitleInput.maxLength = TITLE_MAX_LENGTH;
+        editTitleInput.value = task.title;
+        editTitleInput.setAttribute('aria-invalid', 'false');
+        editTitleInput.setAttribute('aria-describedby', `edit-hint-${task.id}`);
+        editTitleInput.dataset.error = `edit-error-${task.id}`;
+
+        const titleError = document.createElement('div');
+        titleError.id = `edit-error-${task.id}`;
+        titleError.className = 'error-msg';
+        const titleErrorText = document.createElement('span');
+        titleErrorText.textContent = 'عنوان جدید وظیفه معتبر نیست.';
+        titleError.innerHTML = `<span class="error-icon" role="img" aria-label="خطا">⚠️</span>`;
+        titleError.appendChild(titleErrorText);
+
+        titleGroup.appendChild(titleLabelRow);
+        titleGroup.appendChild(titleHint);
+        titleGroup.appendChild(editTitleInput);
+        titleGroup.appendChild(titleError);
+
+        const descGroup = document.createElement('div');
+        descGroup.className = 'form-group';
+
+        const descLabelRow = document.createElement('div');
+        descLabelRow.className = 'label-row';
+
+        const descLabel = document.createElement('label');
+        descLabel.className = 'form-label';
+        descLabel.htmlFor = `edit-desc-${task.id}`;
+        descLabel.textContent = 'ویرایش توضیحات (اختیاری)';
+
+        const editDescCounter = document.createElement('span');
+        editDescCounter.className = 'char-counter';
+
+        descLabelRow.appendChild(descLabel);
+        descLabelRow.appendChild(editDescCounter);
+
+        const descHint = document.createElement('div');
+        descHint.id = `edit-desc-hint-${task.id}`;
+        descHint.className = 'hint-text';
+        descHint.textContent = 'حداکثر ۵۰۰ کاراکتر؛ نمی‌تواند صرفاً شامل فاصله (اسپیس) باشد.';
+
+        const editDescInput = document.createElement('textarea');
+        editDescInput.id = `edit-desc-${task.id}`;
+        editDescInput.className = 'form-textarea';
+        editDescInput.rows = 2;
+        editDescInput.maxLength = DESC_MAX_LENGTH;
+        editDescInput.value = task.description || '';
+        editDescInput.setAttribute('aria-invalid', 'false');
+        editDescInput.setAttribute('aria-describedby', `edit-desc-hint-${task.id}`);
+        editDescInput.dataset.error = `edit-desc-error-${task.id}`;
+
+        const descError = document.createElement('div');
+        descError.id = `edit-desc-error-${task.id}`;
+        descError.className = 'error-msg';
+        const descErrorText = document.createElement('span');
+        descErrorText.textContent = 'توضیحات نمی‌تواند صرفاً شامل کاراکترهای فاصله باشد.';
+        descError.innerHTML = `<span class="error-icon" role="img" aria-label="خطا">⚠️</span>`;
+        descError.appendChild(descErrorText);
+
+        descGroup.appendChild(descLabelRow);
+        descGroup.appendChild(descHint);
+        descGroup.appendChild(editDescInput);
+        descGroup.appendChild(descError);
+
+        bindValidationHandlers(editTitleInput, titleErrorText, editTitleCounter, editDescInput, descErrorText, editDescCounter);
+
+        const actionsDiv = document.createElement('div');
+        actionsDiv.className = 'inline-edit-actions';
+
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'submit';
+        saveBtn.className = 'btn-action btn-edit';
+        saveBtn.textContent = '💾 ذخیره تغییرات';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn-action';
+        cancelBtn.textContent = 'انصراف';
+        cancelBtn.addEventListener('click', () => fetchTasks());
+
+        actionsDiv.appendChild(saveBtn);
+        actionsDiv.appendChild(cancelBtn);
+
+        editForm.appendChild(titleGroup);
+        editForm.appendChild(descGroup);
+        editForm.appendChild(actionsDiv);
+
+        editForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const isTitleValid = validateControl(editTitleInput, 'title', true, titleErrorText);
+            const isDescValid = validateControl(editDescInput, 'desc', true, descErrorText);
+            if (!isTitleValid) {
+                editTitleInput.focus();
+                showAlert(getTitleValidationError(editTitleInput.value), 'error');
+                return;
+            }
+            if (!isDescValid) {
+                editDescInput.focus();
+                showAlert(getDescriptionValidationError(editDescInput.value), 'error');
+                return;
+            }
+            const cleanedTitle = editTitleInput.value.trim();
+            const cleanedDesc = editDescInput.value ? editDescInput.value.trim() : null;
+            await handleUpdateTask(task.id, cleanedTitle, cleanedDesc, saveBtn);
+        });
+
+        taskCard.appendChild(editForm);
+        editTitleInput.focus();
+    };
+// ==========================================
+
+// ۶. ساخت و رندر ایمن کارت‌های وظایف و دکمه‌های عملیاتی در رابط کاربری {#e67e22, 127}
 // ==========================================
     const renderTasks = (tasks) => {
         taskCountBadge.textContent = `${tasks.length} وظیفه`;
@@ -107,9 +419,9 @@ document.addEventListener('DOMContentLoaded', () => {
         tasksContainer.innerHTML = '';
 
         tasks.forEach(task => {
+            const isDone = task.status === 'انجام‌شده';
             const taskCard = document.createElement('article');
-            taskCard.className = 'task-item';
-            taskCard.setAttribute('tabindex', '0');
+            taskCard.className = `task-item${isDone ? ' completed' : ''}`;
 
             const header = document.createElement('div');
             header.className = 'task-item-header';
@@ -130,7 +442,7 @@ document.addEventListener('DOMContentLoaded', () => {
             titleWrap.appendChild(titleHeading);
 
             const statusBadge = document.createElement('span');
-            statusBadge.className = 'task-status-badge';
+            statusBadge.className = `task-status-badge${isDone ? ' status-done' : ''}`;
             statusBadge.textContent = task.status;
 
             header.appendChild(titleWrap);
@@ -151,7 +463,68 @@ document.addEventListener('DOMContentLoaded', () => {
             dateSpan.className = 'task-date';
             dateSpan.innerHTML = `<span aria-hidden="true">🕒</span> <span>زمان ثبت: ${formatDateTime(task.created_at)}</span>`;
 
+            // ایجاد دکمه‌های عملیاتی اسپرینت دوم با نام‌های دسترس‌پذیر متمایز برای صفحه‌خوان‌ها
+            const actionsWrap = document.createElement('div');
+            actionsWrap.className = 'task-actions';
+
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.className = 'btn-action btn-toggle';
+            toggleBtn.setAttribute('aria-pressed', isDone ? 'true' : 'false');
+            toggleBtn.innerHTML = `${isDone ? '↩️ بازگردانی' : '✅ انجام شد'} <span class="visually-hidden">وظیفه ${task.title}</span>`;
+            toggleBtn.addEventListener('click', () => handleToggleStatus(task, toggleBtn));
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'btn-action btn-edit';
+            editBtn.innerHTML = `✏️ ویرایش <span class="visually-hidden">وظیفه ${task.title}</span>`;
+            editBtn.addEventListener('click', () => openInlineEdit(task, taskCard));
+
+            const deleteWrap = document.createElement('span');
+            const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.className = 'btn-action btn-delete';
+            deleteBtn.innerHTML = `🗑️ حذف <span class="visually-hidden">وظیفه ${task.title}</span>`;
+
+            deleteBtn.addEventListener('click', () => {
+                deleteWrap.innerHTML = '';
+                const confirmGroup = document.createElement('span');
+                confirmGroup.className = 'delete-confirm-group';
+
+                const labelSpan = document.createElement('span');
+                labelSpan.className = 'delete-confirm-label';
+                labelSpan.textContent = 'حذف شود؟';
+
+                const yesBtn = document.createElement('button');
+                yesBtn.type = 'button';
+                yesBtn.className = 'btn-action btn-confirm-danger';
+                yesBtn.innerHTML = `تایید حذف <span class="visually-hidden">وظیفه ${task.title}</span>`;
+                yesBtn.addEventListener('click', () => handleDeleteTask(task, yesBtn));
+
+                const noBtn = document.createElement('button');
+                noBtn.type = 'button';
+                noBtn.className = 'btn-action';
+                noBtn.textContent = 'لغو';
+                noBtn.addEventListener('click', () => {
+                    deleteWrap.innerHTML = '';
+                    deleteWrap.appendChild(deleteBtn);
+                    deleteBtn.focus();
+                });
+
+                confirmGroup.appendChild(labelSpan);
+                confirmGroup.appendChild(yesBtn);
+                confirmGroup.appendChild(noBtn);
+                deleteWrap.appendChild(confirmGroup);
+                yesBtn.focus();
+            });
+
+            deleteWrap.appendChild(deleteBtn);
+            actionsWrap.appendChild(toggleBtn);
+            actionsWrap.appendChild(editBtn);
+            actionsWrap.appendChild(deleteWrap);
+
             footer.appendChild(dateSpan);
+            footer.appendChild(actionsWrap);
             taskCard.appendChild(footer);
 
             tasksContainer.appendChild(taskCard);
@@ -159,24 +532,28 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۵. مدیریت رویداد ارسال فرم و ثبت وظیفه جدید (POST /api/tasks) {#e74c3c, 60}
+// ۷. مدیریت رویداد ارسال فرم و ثبت وظیفه جدید (POST /api/tasks) {#e74c3c, 67}
 // ==========================================
     taskForm.addEventListener('submit', async (e) => {
         e.preventDefault();
 
-        const rawTitle = titleInput.value;
-        const trimmedTitle = rawTitle ? rawTitle.trim() : '';
+        const isTitleValid = validateControl(titleInput, 'title', true, mainTitleErrorText);
+        const isDescValid = validateControl(descInput, 'desc', true, mainDescErrorText);
 
-        // جلوگیری از ارسال درخواست نامعتبر به سرور: بررسی خالی نبودن عنوان پس از حذف فواصل
-        if (!trimmedTitle) {
+        // جلوگیری از ارسال عنوان نامعتبر، نقض محدودیت طول یا توضیحات صرفاً فاصله به سرور
+        if (!isTitleValid) {
             titleInput.focus();
-            syncAriaInvalid(titleInput);
-            showAlert('لطفاً عنوان وظیفه را وارد نمایید. عنوان نمی‌تواند خالی یا شامل صرفاً کاراکترهای فاصله باشد.', 'error');
+            showAlert(getTitleValidationError(titleInput.value), 'error');
+            return;
+        }
+        if (!isDescValid) {
+            descInput.focus();
+            showAlert(getDescriptionValidationError(descInput.value), 'error');
             return;
         }
 
         const payload = {
-            title: trimmedTitle,
+            title: titleInput.value.trim(),
             description: descInput.value ? descInput.value.trim() : null
         };
 
@@ -204,7 +581,10 @@ document.addEventListener('DOMContentLoaded', () => {
             showAlert(`وظیفه «${createdTask.title}» با موفقیت ذخیره شد.`, 'success');
 
             taskForm.reset();
-            titleInput.removeAttribute('aria-invalid');
+            validateControl(titleInput, 'title', false, mainTitleErrorText);
+            validateControl(descInput, 'desc', false, mainDescErrorText);
+            updateCharCounter(titleInput, titleCounter, TITLE_MAX_LENGTH);
+            updateCharCounter(descInput, descCounter, DESC_MAX_LENGTH);
 
             await fetchTasks();
 

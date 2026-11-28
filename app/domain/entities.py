@@ -1,12 +1,28 @@
-# ۰. فراخوانی کتابخانه‌های استاندارد و تایپ‌ها {#2ecc71, 5}
+# ۰. فراخوانی کتابخانه‌های استاندارد، تایپ‌ها و ثابت‌های محدودیت طول {#2ecc71, 9}
 # ==========================================
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
+
+TITLE_MIN_LENGTH = 3
+TITLE_MAX_LENGTH = 100
+DESCRIPTION_MAX_LENGTH = 500
 # ==========================================
 
-# ۱. تعریف موجودیت دامنه وظیفه و اعتبارسنجی قوانین پایه {#3498db, 25}
+# ۱. تعریف خطای دامنه برای عدم وجود وظیفه {#e74c3c, 7}
 # ==========================================
+class TaskNotFoundError(LookupError):
+    """
+    خطای دامنه برای زمانی که وظیفه مورد نظر با شناسه درخواستی در سیستم وجود ندارد
+    """
+    pass
+# ==========================================
+
+# ۲. تعریف موجودیت دامنه وظیفه، قوانین اعتبارسنجی و متدهای رفتاری {#3498db, 66}
+# ==========================================
+VALID_STATUSES = ("انجام‌نشده", "انجام‌شده")
+
+
 @dataclass
 class TaskEntity:
     """
@@ -20,14 +36,52 @@ class TaskEntity:
     created_at: Optional[datetime] = None
 
     def __post_init__(self):
-        # جلوگیری از ثبت داده نامعتبر در هسته دامنه: بررسی خالی نبودن و حذف فواصل اضافی عنوان
-        if not self.title or not self.title.strip():
-            raise ValueError("عنوان وظیفه نمی‌تواند خالی یا صرفاً فاصله باشد.")
-        self.title = self.title.strip()
-        # یکپارچه‌سازی متن توضیحات: حذف فواصل ابتدا و انتهای رشته در صورت وجود
-        if self.description:
-            self.description = self.description.strip()
+        # جلوگیری از ثبت داده نامعتبر در هسته دامنه: بررسی خالی نبودن، حذف فواصل و محدودیت طول کاراکترها
+        self.title = self._validate_and_clean_title(self.title)
+        self.description = self._validate_and_clean_description(self.description)
+        # جلوگیری از ثبت وضعیت غیرمجاز: بررسی تعلق وضعیت به مقادیر مجاز دامنه
+        if self.status not in VALID_STATUSES:
+            raise ValueError(f"وضعیت وظیفه نامعتبر است. مقادیر مجاز: {VALID_STATUSES}")
         # تضمین وجود زمان ایجاد: مقداردهی خودکار با زمان فعلی در صورت عدم ارسال
         if not self.created_at:
             self.created_at = datetime.utcnow()
+
+    def update_details(self, title: str, description: Optional[str] = None) -> None:
+        """ویرایش عنوان و توضیحات وظیفه همراه با اعتبارسنجی مجدد عنوان جدید و توضیحات"""
+        # اعتبارسنجی عنوان و توضیحات جدید پیش از اعمال تغییر: تضمین حفظ سلامت موجودیت
+        self.title = self._validate_and_clean_title(title)
+        self.description = self._validate_and_clean_description(description)
+
+    def toggle_status(self) -> str:
+        """تغییر وضعیت وظیفه از «انجام‌نشده» به «انجام‌شده» و بالعکس"""
+        # تغییر چرخشی وضعیت انجام کار: پشتیبانی از بازگردانی وضعیت وظیفه در اسپرینت دوم
+        self.status = "انجام‌شده" if self.status == "انجام‌نشده" else "انجام‌نشده"
+        return self.status
+
+    @staticmethod
+    def _validate_and_clean_title(raw_title: str) -> str:
+        if not isinstance(raw_title, str) or not raw_title.strip():
+            raise ValueError("عنوان وظیفه نمی‌تواند خالی یا صرفاً فاصله باشد.")
+        cleaned = raw_title.strip()
+        if len(cleaned) < TITLE_MIN_LENGTH:
+            raise ValueError(f"عنوان وظیفه باید حداقل {TITLE_MIN_LENGTH} کاراکتر باشد.")
+        if len(cleaned) > TITLE_MAX_LENGTH:
+            raise ValueError(f"عنوان وظیفه نمی‌تواند بیش از {TITLE_MAX_LENGTH} کاراکتر باشد.")
+        return cleaned
+
+    @staticmethod
+    def _validate_and_clean_description(raw_desc: Optional[str]) -> Optional[str]:
+        if raw_desc is None:
+            return None
+        if not isinstance(raw_desc, str):
+            raise ValueError("توضیحات وظیفه باید از نوع متن باشد.")
+        if raw_desc == "":
+            return None
+        # جلوگیری از پذیرش توضیحات به صورت اسپیس خالی: رد رشته‌های غیرتهی که فقط فاصله دارند
+        if not raw_desc.strip():
+            raise ValueError("توضیحات وظیفه نمی‌تواند صرفاً شامل کاراکترهای فاصله باشد.")
+        cleaned = raw_desc.strip()
+        if len(cleaned) > DESCRIPTION_MAX_LENGTH:
+            raise ValueError(f"توضیحات وظیفه نمی‌تواند بیش از {DESCRIPTION_MAX_LENGTH} کاراکتر باشد.")
+        return cleaned
 # ==========================================

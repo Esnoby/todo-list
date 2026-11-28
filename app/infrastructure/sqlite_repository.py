@@ -7,7 +7,7 @@ from app.domain.interfaces import ITaskRepository
 from app.infrastructure.models import TaskModel
 # ==========================================
 
-# ۱. پیاده‌سازی مخزن داده SQLite و عملیات ماندگاری (Persistence) {#3498db, 53}
+# ۱. پیاده‌سازی مخزن داده SQLite و عملیات ماندگاری (Persistence) {#3498db, 77}
 # ==========================================
 class SQLiteTaskRepository(ITaskRepository):
     """
@@ -48,6 +48,30 @@ class SQLiteTaskRepository(ITaskRepository):
         if not db_task:
             return None
         return self._to_entity(db_task)
+
+    def update(self, task: TaskEntity) -> Optional[TaskEntity]:
+        """به‌روزرسانی عنوان، توضیحات و وضعیت وظیفه در پایگاه داده SQLite"""
+        # جستجوی رکورد هدف پیش از ویرایش: اطمینان از وجود رکورد در جدول دیتابیس
+        db_task = self._db.query(TaskModel).filter(TaskModel.id == task.id).first()
+        if not db_task:
+            return None
+        db_task.title = task.title
+        db_task.description = task.description
+        db_task.status = task.status
+        # ثبت نهایی تغییرات بر روی دیسک: تضمین ماندگاری ویرایش پس از اجرای مجدد برنامه
+        self._db.commit()
+        self._db.refresh(db_task)
+        return self._to_entity(db_task)
+
+    def delete(self, task_id: int) -> bool:
+        """حذف فیزیکی رکورد وظیفه از پایگاه داده SQLite"""
+        # بررسی وجود رکورد پیش از حذف: بازگرداندن مقدار False در صورت ناموجود بودن شناسه
+        db_task = self._db.query(TaskModel).filter(TaskModel.id == task_id).first()
+        if not db_task:
+            return False
+        self._db.delete(db_task)
+        self._db.commit()
+        return True
 
     @staticmethod
     def _to_entity(model: TaskModel) -> TaskEntity:

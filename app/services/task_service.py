@@ -1,11 +1,11 @@
-# ۰. فراخوانی موجودیت دامنه و اینترفیس‌های انتزاعی {#2ecc71, 5}
+# ۰. فراخوانی موجودیت دامنه، خطاها و اینترفیس‌های انتزاعی {#2ecc71, 5}
 # ==========================================
 from typing import List, Optional
-from app.domain.entities import TaskEntity
+from app.domain.entities import TaskEntity, TaskNotFoundError
 from app.domain.interfaces import ITaskRepository, ITaskService
 # ==========================================
 
-# ۱. پیاده‌سازی لایه سرویس و قوانین تجاری مدیریت وظایف {#1abc9c, 33}
+# ۱. پیاده‌سازی لایه سرویس و قوانین تجاری مدیریت وظایف {#1abc9c, 73}
 # ==========================================
 class TaskService(ITaskService):
     """
@@ -38,4 +38,44 @@ class TaskService(ITaskService):
         """
         # تفویض واکشی اطلاعات به لایه مخزن: حفظ جدایی منطق تجاری از کوئری‌های دیتابیس
         return self._repository.get_all()
+
+    def update_task(self, task_id: int, title: str, description: Optional[str] = None) -> TaskEntity:
+        """
+        ویرایش عنوان و توضیحات وظیفه ثبت‌شده همراه با اعتبارسنجی عنوان جدید و بررسی وجود وظیفه
+        """
+        # بررسی وجود وظیفه پیش از ویرایش: پرتاب خطای دامنه در صورت ناموجود بودن شناسه
+        existing_task = self._repository.get_by_id(task_id)
+        if not existing_task:
+            raise TaskNotFoundError(f"وظیفه‌ای با شناسه #{task_id} یافت نشد.")
+
+        # اعمال متد دامنه جهت اعتبارسنجی عنوان جدید و به‌روزرسانی مقادیر موجودیت
+        existing_task.update_details(title=title, description=description)
+        updated_task = self._repository.update(existing_task)
+        if not updated_task:
+            raise TaskNotFoundError(f"وظیفه‌ای با شناسه #{task_id} یافت نشد.")
+        return updated_task
+
+    def toggle_task_status(self, task_id: int) -> TaskEntity:
+        """
+        تغییر وضعیت وظیفه از «انجام‌نشده» به «انجام‌شده» و بالعکس
+        """
+        # بررسی وجود وظیفه پیش از تغییر وضعیت: جلوگیری از تغییر وضعیت رکورد ناموجود
+        existing_task = self._repository.get_by_id(task_id)
+        if not existing_task:
+            raise TaskNotFoundError(f"وظیفه‌ای با شناسه #{task_id} یافت نشد.")
+
+        existing_task.toggle_status()
+        updated_task = self._repository.update(existing_task)
+        if not updated_task:
+            raise TaskNotFoundError(f"وظیفه‌ای با شناسه #{task_id} یافت نشد.")
+        return updated_task
+
+    def delete_task(self, task_id: int) -> None:
+        """
+        حذف وظیفه ثبت‌شده از سیستم و مدیریت شرایط تلاش برای حذف وظیفه ناموجود
+        """
+        # بررسی نتیجه حذف از مخزن داده: پرتاب خطای دامنه در صورت عدم وجود وظیفه
+        deleted = self._repository.delete(task_id)
+        if not deleted:
+            raise TaskNotFoundError(f"وظیفه‌ای با شناسه #{task_id} یافت نشد.")
 # ==========================================
