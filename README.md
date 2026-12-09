@@ -68,14 +68,17 @@ todo-list/
 
 ## ۴. مستندات تحویلی پروژه (`docs/`)
 
-### الف) مستندات فاز دوم — ارزیابی کیفیت و آزمون نرم‌افزار (`docs/phase-2/md/`)
-* [گزارش ۱: ارزیابی کیفیت نرم‌افزار بر اساس ISO/IEC 25010](docs/phase-2/md/1_quality_evaluation.md)
-* [گزارش ۲: بازبینی فنی نرم‌افزار (Code Review)](docs/phase-2/md/2_code_review_report.md)
-* [گزارش ۳: برنامه آزمون نرم‌افزار (Test Plan)](docs/phase-2/md/3_test_plan.md)
-* [گزارش ۴: طراحی موارد آزمون (۱۶ مورد آزمون رسمی EP & BVA)](docs/phase-2/md/4_test_cases.md)
-* [گزارش ۵: مدیریت خطاها و آزمون رگرسیون (`DEF-01` تا `DEF-04`)](docs/phase-2/md/5_defect_and_regression_report.md)
-* [گزارش ۶: گزارش نهایی و تحلیل نتایج آزمون](docs/phase-2/md/6_final_test_report.md)
-* [گزارش جامع تجمیعی فاز دوم](<docs/phase-2/md/گزارش جامع فاز دوم - ارزیابی کیفیت و آزمون نرم‌افزار.md>)
+### الف) مستندات فاز دوم — ارزیابی کیفیت و آزمون نرم‌افزار (`docs/phase-2/`)
+
+| عنوان مستند (فاز دوم) | نسخه PDF | نسخه Word | نسخه Markdown |
+| :--- | :---: | :---: | :---: |
+| **گزارش ۱:** ارزیابی کیفیت نرم‌افزار بر اساس ISO/IEC 25010 | [مشاهده PDF](docs/phase-2/pdf/1_quality_evaluation.pdf) | [دانلود Word](docs/phase-2/word/1_quality_evaluation.docx) | [مشاهده MD](docs/phase-2/md/1_quality_evaluation.md) |
+| **گزارش ۲:** بازبینی فنی نرم‌افزار (Code Review) | [مشاهده PDF](docs/phase-2/pdf/2_code_review_report.pdf) | [دانلود Word](docs/phase-2/word/2_code_review_report.docx) | [مشاهده MD](docs/phase-2/md/2_code_review_report.md) |
+| **گزارش ۳:** برنامه آزمون نرم‌افزار (Test Plan) | [مشاهده PDF](docs/phase-2/pdf/3_test_plan.pdf) | [دانلود Word](docs/phase-2/word/3_test_plan.docx) | [مشاهده MD](docs/phase-2/md/3_test_plan.md) |
+| **گزارش ۴:** طراحی موارد آزمون (۱۶ مورد آزمون رسمی EP & BVA) | [مشاهده PDF](docs/phase-2/pdf/4_test_cases.pdf) | [دانلود Word](docs/phase-2/word/4_test_cases.docx) | [مشاهده MD](docs/phase-2/md/4_test_cases.md) |
+| **گزارش ۵:** مدیریت خطاها و آزمون رگرسیون (`DEF-01` تا `DEF-04`) | [مشاهده PDF](docs/phase-2/pdf/5_defect_and_regression_report.pdf) | [دانلود Word](docs/phase-2/word/5_defect_and_regression_report.docx) | [مشاهده MD](docs/phase-2/md/5_defect_and_regression_report.md) |
+| **گزارش ۶:** گزارش نهایی و تحلیل نتایج آزمون | [مشاهده PDF](docs/phase-2/pdf/6_final_test_report.pdf) | [دانلود Word](docs/phase-2/word/6_final_test_report.docx) | [مشاهده MD](docs/phase-2/md/6_final_test_report.md) |
+| **گزارش جامع تجمیعی فاز دوم** | [مشاهده PDF](<docs/phase-2/pdf/گزارش جامع فاز دوم - ارزیابی کیفیت و آزمون نرم_افزار.pdf>) | [دانلود Word](<docs/phase-2/word/گزارش جامع فاز دوم - ارزیابی کیفیت و آزمون نرم_افزار.docx>) | [مشاهده MD](<docs/phase-2/md/گزارش جامع فاز دوم - ارزیابی کیفیت و آزمون نرم‌افزار.md>) |
 
 ### ب) مستندات اسپرینت دوم (`docs/sprint-2/`)
 
