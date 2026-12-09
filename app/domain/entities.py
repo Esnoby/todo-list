@@ -1,7 +1,7 @@
 # ۰. فراخوانی کتابخانه‌های استاندارد، تایپ‌ها و ثابت‌های محدودیت طول {#2ecc71, 9}
 # ==========================================
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 TITLE_MIN_LENGTH = 3
@@ -18,7 +18,7 @@ class TaskNotFoundError(LookupError):
     pass
 # ==========================================
 
-# ۲. تعریف موجودیت دامنه وظیفه، قوانین اعتبارسنجی و متدهای رفتاری {#3498db, 66}
+# ۲. تعریف موجودیت دامنه وظیفه، قوانین اعتبارسنجی و متدهای رفتاری {#3498db, 68}
 # ==========================================
 VALID_STATUSES = ("انجام‌نشده", "انجام‌شده")
 
@@ -42,9 +42,11 @@ class TaskEntity:
         # جلوگیری از ثبت وضعیت غیرمجاز: بررسی تعلق وضعیت به مقادیر مجاز دامنه
         if self.status not in VALID_STATUSES:
             raise ValueError(f"وضعیت وظیفه نامعتبر است. مقادیر مجاز: {VALID_STATUSES}")
-        # تضمین وجود زمان ایجاد: مقداردهی خودکار با زمان فعلی در صورت عدم ارسال
+        # تضمین وجود زمان ایجاد استاندارد UTC با منطقه زمانی صریح برای تبدیل دقیق به ساعت محلی
         if not self.created_at:
-            self.created_at = datetime.utcnow()
+            self.created_at = datetime.now(timezone.utc)
+        elif self.created_at.tzinfo is None:
+            self.created_at = self.created_at.replace(tzinfo=timezone.utc)
 
     def update_details(self, title: str, description: Optional[str] = None) -> None:
         """ویرایش عنوان و توضیحات وظیفه همراه با اعتبارسنجی مجدد عنوان جدید و توضیحات"""

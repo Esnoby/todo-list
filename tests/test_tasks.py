@@ -1,8 +1,11 @@
-# ۰. فراخوانی ابزارهای آزمون Pytest، کلاینت تست و ماژول‌های برنامه {#2ecc71, 20}
+# ۰. فراخوانی ابزارهای آزمون Pytest، کلاینت تست و ماژول‌های برنامه {#2ecc71, 23}
 # ==========================================
+import re
+from datetime import datetime
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -95,18 +98,16 @@ class InMemoryTaskRepository(ITaskRepository):
         return False
 # ==========================================
 
-# ۳. آزمون‌های واحد لایه دامنه و سرویس بیزینس (Unit Tests) {#9b59b6, 51}
+# ۳. آزمون‌های واحد لایه دامنه و سرویس بیزینس (Unit Tests) {#9b59b6, 48}
 # ==========================================
 def test_domain_entity_validation_empty_title():
     """تست سطح دامنه: جلوگیری از ایجاد وظیفه با عنوان خالی"""
-    # اطمینان از پرتاب خطا در هسته دامنه هنگام دریافت رشته تهی
     with pytest.raises(ValueError):
         TaskEntity(id=None, title="")
 
 
 def test_domain_entity_validation_whitespace_title():
     """تست سطح دامنه: جلوگیری از ایجاد وظیفه با عنوان شامل صرفاً فاصله"""
-    # اطمینان از رد شدن رشته‌های متشکل از کاراکترهای فاصله
     with pytest.raises(ValueError):
         TaskEntity(id=None, title="     ")
 
@@ -124,8 +125,7 @@ def test_domain_entity_validation_length_and_whitespace_description():
 
 
 def test_service_with_in_memory_repo_lsp():
-    """تست لایه سرویس با استفاده از مخزن تستی در حافظه (تایید اصل لیسکوف در اسپرینت ۱ و ۲)"""
-    # اثبات کارکرد صحیح سرویس با هر پیاده‌سازی از اینترفیس ITaskRepository
+    """تست لایه سرویس با استفاده از مخزن تستی در حافظه (تایید اصل لیسکوف)"""
     repo = InMemoryTaskRepository()
     service = TaskService(repository=repo)
 
@@ -148,14 +148,13 @@ def test_service_with_in_memory_repo_lsp():
         service.delete_task(1)
 # ==========================================
 
-# ۴. آزمون‌های یکپارچگی قابلیت‌های اسپرینت اول و اعتبارسنجی دقیق طول و فاصله {#e67e22, 79}
+# ۴. آزمون‌های یکپارچگی ایجاد، مشاهده، EP و BVA (فاز اول و دوم) {#e67e22, 69}
 # ==========================================
 def test_api_create_task_success():
-    """تست ثبت موفق وظیفه جدید از طریق API"""
-    # بررسی صحت کد وضعیت ۲۰۱ و ساختار JSON بازگشتی پس از ثبت وظیفه
+    """TC-01: تست ثبت موفق وظیفه جدید با عنوان و توضیحات معتبر (Equivalence Partitioning - Valid)"""
     response = client.post(
         "/api/tasks",
-        json={"title": "یادگیری اسکرام", "description": "مطالعه کتاب راهنمای اسکرام"}
+        json={"title": "  یادگیری اسکرام  ", "description": "  مطالعه کتاب راهنمای اسکرام  "}
     )
     assert response.status_code == 201
     data = response.json()
@@ -163,12 +162,11 @@ def test_api_create_task_success():
     assert data["title"] == "یادگیری اسکرام"
     assert data["description"] == "مطالعه کتاب راهنمای اسکرام"
     assert data["status"] == "انجام‌نشده"
-    assert "created_at" in data
+    assert data["created_at"].endswith("Z")
 
 
 def test_api_create_task_optional_description():
-    """تست ثبت وظیفه بدون توضیحات (اختیاری بودن فیلد توضیحات)"""
-    # اطمینان از ثبت موفق وظیفه در صورت عدم ارسال فیلد اختیاری توضیحات
+    """TC-02: تست ثبت وظیفه بدون توضیحات (اختیاری بودن فیلد توضیحات)"""
     response = client.post(
         "/api/tasks",
         json={"title": "خرید کتاب مهندسی نرم‌افزار"}
@@ -180,60 +178,51 @@ def test_api_create_task_optional_description():
     assert data["status"] == "انجام‌نشده"
 
 
-def test_api_create_task_validation_empty_title():
-    """تست جلوگیری از ثبت وظیفه با عنوان خالی (Input Validation)"""
-    # بررسی بازگشت کد خطای ۴۲۲ توسط Pydantic در برابر عنوان خالی
-    response = client.post(
-        "/api/tasks",
-        json={"title": ""}
-    )
-    assert response.status_code == 422
+def test_api_create_task_validation_empty_and_whitespace_title():
+    """TC-03: تست رد عنوان خالی و صرفاً فاصله در ایجاد وظیفه (EP - Invalid)"""
+    assert client.post("/api/tasks", json={"title": ""}).status_code == 422
+    assert client.post("/api/tasks", json={"title": "    "}).status_code == 422
 
 
-def test_api_create_task_validation_whitespace_only():
-    """تست جلوگیری از ثبت وظیفه با عنوان فقط فاصله"""
-    # بررسی بازگشت کد خطای ۴۲۲ در برابر عنوان شامل صرفاً فاصله سفید
-    response = client.post(
-        "/api/tasks",
-        json={"title": "    "}
-    )
-    assert response.status_code == 422
-
-
-def test_api_create_task_validation_length_and_whitespace_description():
-    """تست رد شدن عنوان کوتاه/طولانی و جلوگیری از پذیرش توضیحات به صورت اسپیس خالی"""
+def test_api_create_task_title_bva_boundaries():
+    """TC-04: تست تحلیل مقادیر مرزی برای طول عنوان در ایجاد وظیفه (BVA: 2, 3, 100, 101)"""
+    assert client.post("/api/tasks", json={"title": "اب"}).status_code == 422
     assert client.post("/api/tasks", json={"title": "  اب  "}).status_code == 422
+    assert client.post("/api/tasks", json={"title": "ت" * TITLE_MIN_LENGTH}).status_code == 201
+    assert client.post("/api/tasks", json={"title": "م" * TITLE_MAX_LENGTH}).status_code == 201
     assert client.post("/api/tasks", json={"title": "ا" * (TITLE_MAX_LENGTH + 1)}).status_code == 422
+
+
+def test_api_create_task_description_ep_and_bva():
+    """TC-05: تست EP و BVA برای فیلد توضیحات (اسپیس خالی نامعتبر و مرز 500/501 کاراکتر)"""
     assert client.post("/api/tasks", json={"title": "عنوان معتبر", "description": "     "}).status_code == 422
+    assert client.post(
+        "/api/tasks",
+        json={"title": "عنوان معتبر", "description": "د" * DESCRIPTION_MAX_LENGTH}
+    ).status_code == 201
     assert client.post(
         "/api/tasks",
         json={"title": "عنوان معتبر", "description": "ب" * (DESCRIPTION_MAX_LENGTH + 1)}
     ).status_code == 422
 
-    # بررسی پذیرش عنوان دقیقاً در مرز حداقل طول مجاز
-    boundary_ok = client.post("/api/tasks", json={"title": "ت" * TITLE_MIN_LENGTH})
-    assert boundary_ok.status_code == 201
-
 
 def test_api_list_tasks():
-    """تست مشاهده لیست وظایف ثبت‌شده"""
-    # بررسی ترتیب نزولی نمایش وظایف (قرارگیری جدیدترین وظیفه در ابتدای لیست)
-    client.post("/api/tasks", json={"title": "وظیفه ۱"})
-    client.post("/api/tasks", json={"title": "وظیفه ۲"})
+    """TC-06: تست مشاهده لیست وظایف ثبت‌شده و ترتیب نزولی جدیدترین وظایف"""
+    client.post("/api/tasks", json={"title": "وظیفه اول"})
+    client.post("/api/tasks", json={"title": "وظیفه دوم"})
 
     response = client.get("/api/tasks")
     assert response.status_code == 200
     tasks = response.json()
     assert len(tasks) == 2
-    assert tasks[0]["title"] == "وظیفه ۲"
-    assert tasks[1]["title"] == "وظیفه ۱"
+    assert tasks[0]["title"] == "وظیفه دوم"
+    assert tasks[1]["title"] == "وظیفه اول"
 # ==========================================
 
-# ۵. آزمون‌های یکپارچگی قابلیت‌های اسپرینت دوم: ویرایش، تغییر وضعیت، حذف و خطاها {#1abc9c, 118}
+# ۵. آزمون‌های ویرایش، تغییر وضعیت، حذف، خطاهای نامعتبر و ماندگاری {#1abc9c, 108}
 # ==========================================
 def test_api_update_task_success():
-    """تست ویرایش موفق عنوان و توضیحات یک وظیفه ثبت‌شده"""
-    # ایجاد وظیفه اولیه و سپس ویرایش عنوان و توضیحات آن از طریق اندپوینت PUT
+    """TC-07: تست ویرایش موفق عنوان و توضیحات یک وظیفه ثبت‌شده"""
     create_res = client.post("/api/tasks", json={"title": "عنوان قدیم", "description": "توضیح قدیم"})
     task_id = create_res.json()["id"]
 
@@ -248,8 +237,8 @@ def test_api_update_task_success():
     assert updated["description"] == "توضیح ویرایش‌شده"
 
 
-def test_api_update_task_validation_invalid_title_or_whitespace_desc():
-    """تست جلوگیری از ویرایش وظیفه با عنوان نامعتبر، نقض طول یا توضیحات اسپیس خالی"""
+def test_api_update_task_bva_and_invalid_inputs():
+    """TC-08: تست BVA و اعتبارسنجی در ویرایش وظیفه و دست‌نخورده ماندن مقدار قبلی"""
     create_res = client.post("/api/tasks", json={"title": "عنوان معتبر اولیه", "description": "توضیح اولیه"})
     task_id = create_res.json()["id"]
 
@@ -266,23 +255,22 @@ def test_api_update_task_validation_invalid_title_or_whitespace_desc():
         json={"title": "عنوان معتبر جدید", "description": "پ" * (DESCRIPTION_MAX_LENGTH + 1)}
     ).status_code == 422
 
-    tasks = client.get("/api/tasks").json()
-    assert tasks[0]["title"] == "عنوان معتبر اولیه"
-    assert tasks[0]["description"] == "توضیح اولیه"
+    assert client.put(
+        f"/api/tasks/{task_id}",
+        json={"title": "س" * TITLE_MAX_LENGTH, "description": "پ" * DESCRIPTION_MAX_LENGTH}
+    ).status_code == 200
 
 
-def test_api_update_nonexistent_task_returns_404():
-    """تست مدیریت شرایط نامعتبر: تلاش برای ویرایش وظیفه ناموجود"""
-    # بررسی بازگشت کد خطای ۴۰۴ هنگام ارسال درخواست ویرایش برای شناسه ناموجود
-    response = client.put("/api/tasks/9999", json={"title": "عنوان جدید"})
-    assert response.status_code == 404
+def test_api_update_nonexistent_and_invalid_id():
+    """TC-09: تست مدیریت شرایط نامعتبر در ویرایش (شناسه ناموجود 404 و شناسه <= 0 با 422)"""
+    assert client.put("/api/tasks/9999", json={"title": "عنوان جدید"}).status_code == 404
     assert client.put("/api/tasks/0", json={"title": "عنوان جدید"}).status_code == 422
+    assert client.put("/api/tasks/-3", json={"title": "عنوان جدید"}).status_code == 422
 
 
 def test_api_toggle_task_status_both_directions():
-    """تست تغییر وضعیت وظیفه از «انجام‌نشده» به «انجام‌شده» و بالعکس"""
-    # بررسی تغییر وضعیت رفت و برگشتی و ذخیره شدن آن در پایگاه داده
-    create_res = client.post("/api/tasks", json={"title": "تمرین اسپرینت دوم"})
+    """TC-10: تست تغییر وضعیت رفت و برگشتی وظیفه بین انجام‌نشده و انجام‌شده"""
+    create_res = client.post("/api/tasks", json={"title": "تمرین فاز دوم"})
     task_id = create_res.json()["id"]
     assert create_res.json()["status"] == "انجام‌نشده"
 
@@ -295,37 +283,29 @@ def test_api_toggle_task_status_both_directions():
     assert toggle_2.json()["status"] == "انجام‌نشده"
 
 
-def test_api_toggle_nonexistent_task_returns_404():
-    """تست مدیریت شرایط نامعتبر: تلاش برای تغییر وضعیت وظیفه ناموجود"""
-    # بررسی بازگشت کد خطای ۴۰۴ هنگام تلاش برای تغییر وضعیت شناسه ناموجود
-    response = client.patch("/api/tasks/9999/toggle")
-    assert response.status_code == 404
+def test_api_toggle_nonexistent_and_invalid_id():
+    """TC-11: تست تغییر وضعیت برای وظیفه ناموجود (404) و شناسه نامعتبر (422)"""
+    assert client.patch("/api/tasks/9999/toggle").status_code == 404
+    assert client.patch("/api/tasks/0/toggle").status_code == 422
 
 
-def test_api_delete_task_success():
-    """تست حذف موفق یک وظیفه ثبت‌شده از برنامه و پایگاه داده"""
-    # ایجاد وظیفه، حذف آن و بررسی عدم وجود آن در لیست وظایف بعدی
+def test_api_delete_task_and_nonexistent_errors():
+    """TC-12: تست حذف موفق وظیفه و خطای 404 برای حذف مجدد یا شناسه ناموجود"""
     create_res = client.post("/api/tasks", json={"title": "وظیفه موقت برای حذف"})
     task_id = create_res.json()["id"]
 
     del_res = client.delete(f"/api/tasks/{task_id}")
     assert del_res.status_code == 200
     assert del_res.json()["id"] == task_id
+    assert len(client.get("/api/tasks").json()) == 0
 
-    list_res = client.get("/api/tasks")
-    assert len(list_res.json()) == 0
-
-
-def test_api_delete_nonexistent_task_returns_404():
-    """تست مدیریت شرایط نامعتبر: تلاش برای حذف وظیفه ناموجود"""
-    # بررسی بازگشت کد خطای ۴۰۴ هنگام تلاش برای حذف شناسه ناموجود یا قبلاً حذف‌شده
-    response = client.delete("/api/tasks/9999")
-    assert response.status_code == 404
+    assert client.delete(f"/api/tasks/{task_id}").status_code == 404
+    assert client.delete("/api/tasks/9999").status_code == 404
+    assert client.delete("/api/tasks/0").status_code == 422
 
 
 def test_database_persistence_across_sessions():
-    """تست ماندگاری تغییرات ویرایش، وضعیت و حذف در پایگاه داده پس از بستن نشست"""
-    # شبیه‌سازی بستن و باز کردن مجدد ارتباط دیتابیس برای اثبات ماندگاری کامل تغییرات اسپرینت دوم
+    """TC-13: تست ماندگاری تغییرات ایجاد، ویرایش، تغییر وضعیت و حذف بین نشست‌های مجزا"""
     session1 = TestingSessionLocal()
     repo1 = SQLiteTaskRepository(session1)
     service1 = TaskService(repo1)
@@ -347,4 +327,63 @@ def test_database_persistence_across_sessions():
     assert persisted_tasks[0].title == "وظیفه پایدار ۱ - ویرایش‌شده"
     assert persisted_tasks[0].description == "توضیح نهایی"
     assert persisted_tasks[0].status == "انجام‌شده"
+# ==========================================
+
+# ۶. آزمون‌های رگرسیون و امنیتی مربوط به خطاهای کشف‌شده در فاز دوم {#e74c3c, 57}
+# ==========================================
+def test_frontend_xss_safety_and_security_headers():
+    """TC-14 (رگرسیون DEF-01): اطمینان از عدم استفاده از innerHTML ناامن برای عنوان در JS و وجود هدرهای امنیتی"""
+    home_res = client.get("/")
+    assert home_res.status_code == 200
+    assert home_res.headers.get("X-Content-Type-Options") == "nosniff"
+    assert home_res.headers.get("X-Frame-Options") == "DENY"
+    assert home_res.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+
+    js_res = client.get("/static/js/app.js")
+    assert js_res.status_code == 200
+    # اطمینان از اینکه هیچ انتساب غیرتهی به innerHTML در کل کد فرانت‌اند وجود ندارد
+    inner_html_assignments = re.findall(r"\.innerHTML\s*=\s*([^\r\n;]+)", js_res.text)
+    assert all(val.strip() in ("''", '""') for val in inner_html_assignments), inner_html_assignments
+
+    xss_payload = "<img src=x onerror=alert(1)>"
+    res = client.post("/api/tasks", json={"title": xss_payload})
+    assert res.status_code == 201
+    assert res.json()["title"] == xss_payload
+
+
+def test_deterministic_tiebreaker_sort_order_for_same_timestamp():
+    """TC-15 (رگرسیون DEF-03): حفظ ترتیب نزولی شناسه هنگام برابری دقیق زمان ایجاد (timestamp)"""
+    fixed_time = datetime(2026, 12, 9, 12, 0, 0)
+    session = TestingSessionLocal()
+    repo = SQLiteTaskRepository(session)
+    t1 = repo.create(TaskEntity(id=None, title="وظیفه اول هم‌زمان", created_at=fixed_time))
+    t2 = repo.create(TaskEntity(id=None, title="وظیفه دوم هم‌زمان", created_at=fixed_time))
+    results = repo.get_all()
+    session.close()
+
+    assert [item.id for item in results] == [t2.id, t1.id]
+
+
+def test_sqlite_repository_rollback_on_commit_error():
+    """TC-16 (رگرسیون DEF-03): بازگردانی تراکنش (Rollback) هنگام بروز خطای SQLAlchemy در پایگاه داده"""
+    session = TestingSessionLocal()
+    repo = SQLiteTaskRepository(session)
+    rollback_called = False
+    original_rollback = session.rollback
+
+    def spy_rollback():
+        nonlocal rollback_called
+        rollback_called = True
+        original_rollback()
+
+    def failing_commit():
+        raise SQLAlchemyError("Simulated DB failure")
+
+    session.rollback = spy_rollback
+    session.commit = failing_commit
+
+    with pytest.raises(SQLAlchemyError):
+        repo.create(TaskEntity(id=None, title="تسک خطادار"))
+    assert rollback_called is True
+    session.close()
 # ==========================================

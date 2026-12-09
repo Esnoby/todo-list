@@ -126,7 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bindValidationHandlers(titleInput, mainTitleErrorText, titleCounter, descInput, mainDescErrorText, descCounter);
 // ==========================================
 
-// ۲. توابع کمکی نمایش اعلان‌ها و فرمت‌بندی تاریخ شمسی {#3498db, 31}
+// ۲. توابع کمکی نمایش اعلان‌ها، استخراج خطای API، ساخت ایمن دکمه و تاریخ شمسی {#3498db, 55}
 // ==========================================
     let alertTimeout = null;
     const showAlert = (message, type = 'success') => {
@@ -142,10 +142,34 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 5000);
     };
 
-    // بومی‌سازی نمایش زمان برای کاربر فارسی‌زبان: تبدیل تاریخ میلادی به تقویم شمسی
+    // استخراج خوانای خطای API بدون نمایش JSON خام به کاربر (رفع DEF-04)
+    const extractApiErrorMessage = (errData, fallbackMsg) => {
+        const detail = errData?.detail;
+        if (!detail) return fallbackMsg;
+        if (typeof detail === 'string') return detail;
+        if (Array.isArray(detail) && detail.length > 0) {
+            const firstMsg = detail[0]?.msg;
+            if (typeof firstMsg === 'string') {
+                return firstMsg.replace(/^Value error,\s*/i, '');
+            }
+        }
+        return fallbackMsg;
+    };
+
+    // ساخت ایمن متن دکمه همراه با متن کمکی صفحه‌خوان با textContent جهت پیشگیری کامل از XSS (رفع DEF-01)
+    const setButtonContentSafe = (btn, visibleLabel, hiddenLabelText) => {
+        btn.replaceChildren(document.createTextNode(`${visibleLabel} `));
+        const srSpan = document.createElement('span');
+        srSpan.className = 'visually-hidden';
+        srSpan.textContent = hiddenLabelText;
+        btn.appendChild(srSpan);
+    };
+
+    // بومی‌سازی دقیق زمان ثبت: همگام‌سازی رشته‌های UTC فاقد پسوند با منطقه زمانی مرورگر (رفع DEF-02)
     const formatDateTime = (isoDateStr) => {
         try {
-            const date = new Date(isoDateStr);
+            const normalizedIso = /(Z|[+-]\d{2}:\d{2})$/.test(isoDateStr) ? isoDateStr : `${isoDateStr}Z`;
+            const date = new Date(normalizedIso);
             return new Intl.DateTimeFormat('fa-IR', {
                 year: 'numeric',
                 month: 'long',
@@ -182,7 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۴. عملیات اسپرینت دوم: تغییر وضعیت، ویرایش و حذف وظیفه در سرور {#f1c40f, 71}
+// ۴. عملیات اسپرینت دوم: تغییر وضعیت، ویرایش و حذف وظیفه در سرور {#f1c40f, 70}
 // ==========================================
     // ارسال درخواست تغییر وضعیت انجام وظیفه (PATCH /api/tasks/{id}/toggle)
     const handleToggleStatus = async (task, btnEl) => {
@@ -194,7 +218,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             if (!response.ok) {
                 const errData = await response.json().catch(() => ({}));
-                throw new Error(errData.detail || 'خطا در تغییر وضعیت وظیفه.');
+                throw new Error(extractApiErrorMessage(errData, 'خطا در تغییر وضعیت وظیفه.'));
             }
             const updated = await response.json();
             showAlert(`وضعیت وظیفه «${updated.title}» به «${updated.status}» تغییر یافت.`, 'success');
@@ -222,8 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             if (!response.ok) {
                 const errData = await response.json().catch(() => ({}));
-                const errMsg = errData.detail || 'ویرایش وظیفه با خطا مواجه شد.';
-                throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+                throw new Error(extractApiErrorMessage(errData, 'ویرایش وظیفه با خطا مواجه شد.'));
             }
             const updated = await response.json();
             showAlert(`وظیفه #${updated.id} («${updated.title}») با موفقیت ویرایش شد.`, 'success');
@@ -244,7 +267,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             if (!response.ok) {
                 const errData = await response.json().catch(() => ({}));
-                throw new Error(errData.detail || 'حذف وظیفه با خطا مواجه شد.');
+                throw new Error(extractApiErrorMessage(errData, 'حذف وظیفه با خطا مواجه شد.'));
             }
             showAlert(`وظیفه «${task.title}» با موفقیت از پایگاه داده حذف شد.`, 'success');
             await fetchTasks();
@@ -255,7 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۵. ساخت فرم ویرایش درجا (Inline Edit) در داخل کارت وظیفه {#9b59b6, 146}
+// ۵. ساخت فرم ویرایش درجا (Inline Edit) در داخل کارت وظیفه {#9b59b6, 161}
 // ==========================================
     const openInlineEdit = (task, taskCard) => {
         taskCard.innerHTML = '';
@@ -273,7 +296,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const titleLabel = document.createElement('label');
         titleLabel.className = 'form-label';
         titleLabel.htmlFor = `edit-title-${task.id}`;
-        titleLabel.innerHTML = `ویرایش عنوان وظیفه #${task.id} <span class="required-star" aria-hidden="true">*</span>`;
+        const requiredStar = document.createElement('span');
+        requiredStar.className = 'required-star';
+        requiredStar.setAttribute('aria-hidden', 'true');
+        requiredStar.textContent = '*';
+        titleLabel.appendChild(document.createTextNode(`ویرایش عنوان وظیفه #${task.id} `));
+        titleLabel.appendChild(requiredStar);
 
         const editTitleCounter = document.createElement('span');
         editTitleCounter.className = 'char-counter';
@@ -301,9 +329,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const titleError = document.createElement('div');
         titleError.id = `edit-error-${task.id}`;
         titleError.className = 'error-msg';
+        const titleErrorIcon = document.createElement('span');
+        titleErrorIcon.className = 'error-icon';
+        titleErrorIcon.setAttribute('role', 'img');
+        titleErrorIcon.setAttribute('aria-label', 'خطا');
+        titleErrorIcon.textContent = '⚠️';
         const titleErrorText = document.createElement('span');
         titleErrorText.textContent = 'عنوان جدید وظیفه معتبر نیست.';
-        titleError.innerHTML = `<span class="error-icon" role="img" aria-label="خطا">⚠️</span>`;
+        titleError.appendChild(titleErrorIcon);
         titleError.appendChild(titleErrorText);
 
         titleGroup.appendChild(titleLabelRow);
@@ -346,9 +379,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const descError = document.createElement('div');
         descError.id = `edit-desc-error-${task.id}`;
         descError.className = 'error-msg';
+        const descErrorIcon = document.createElement('span');
+        descErrorIcon.className = 'error-icon';
+        descErrorIcon.setAttribute('role', 'img');
+        descErrorIcon.setAttribute('aria-label', 'خطا');
+        descErrorIcon.textContent = '⚠️';
         const descErrorText = document.createElement('span');
         descErrorText.textContent = 'توضیحات نمی‌تواند صرفاً شامل کاراکترهای فاصله باشد.';
-        descError.innerHTML = `<span class="error-icon" role="img" aria-label="خطا">⚠️</span>`;
+        descError.appendChild(descErrorIcon);
         descError.appendChild(descErrorText);
 
         descGroup.appendChild(descLabelRow);
@@ -403,7 +441,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۶. ساخت و رندر ایمن کارت‌های وظایف و دکمه‌های عملیاتی در رابط کاربری {#e67e22, 127}
+// ۶. ساخت و رندر ایمن کارت‌های وظایف و دکمه‌های عملیاتی در رابط کاربری {#e67e22, 134}
 // ==========================================
     const renderTasks = (tasks) => {
         taskCountBadge.textContent = `${tasks.length} وظیفه`;
@@ -461,9 +499,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const dateSpan = document.createElement('span');
             dateSpan.className = 'task-date';
-            dateSpan.innerHTML = `<span aria-hidden="true">🕒</span> <span>زمان ثبت: ${formatDateTime(task.created_at)}</span>`;
+            const clockIcon = document.createElement('span');
+            clockIcon.setAttribute('aria-hidden', 'true');
+            clockIcon.textContent = '🕒';
+            const dateTextSpan = document.createElement('span');
+            dateTextSpan.textContent = `زمان ثبت: ${formatDateTime(task.created_at)}`;
+            dateSpan.appendChild(clockIcon);
+            dateSpan.appendChild(document.createTextNode(' '));
+            dateSpan.appendChild(dateTextSpan);
 
-            // ایجاد دکمه‌های عملیاتی اسپرینت دوم با نام‌های دسترس‌پذیر متمایز برای صفحه‌خوان‌ها
+            // ایجاد ایمن دکمه‌های عملیاتی با متن دسترس‌پذیر متمایز بدون تزریق HTML (رفع DEF-01)
             const actionsWrap = document.createElement('div');
             actionsWrap.className = 'task-actions';
 
@@ -471,20 +516,20 @@ document.addEventListener('DOMContentLoaded', () => {
             toggleBtn.type = 'button';
             toggleBtn.className = 'btn-action btn-toggle';
             toggleBtn.setAttribute('aria-pressed', isDone ? 'true' : 'false');
-            toggleBtn.innerHTML = `${isDone ? '↩️ بازگردانی' : '✅ انجام شد'} <span class="visually-hidden">وظیفه ${task.title}</span>`;
+            setButtonContentSafe(toggleBtn, isDone ? '↩️ بازگردانی' : '✅ انجام شد', `وظیفه ${task.title}`);
             toggleBtn.addEventListener('click', () => handleToggleStatus(task, toggleBtn));
 
             const editBtn = document.createElement('button');
             editBtn.type = 'button';
             editBtn.className = 'btn-action btn-edit';
-            editBtn.innerHTML = `✏️ ویرایش <span class="visually-hidden">وظیفه ${task.title}</span>`;
+            setButtonContentSafe(editBtn, '✏️ ویرایش', `وظیفه ${task.title}`);
             editBtn.addEventListener('click', () => openInlineEdit(task, taskCard));
 
             const deleteWrap = document.createElement('span');
             const deleteBtn = document.createElement('button');
             deleteBtn.type = 'button';
             deleteBtn.className = 'btn-action btn-delete';
-            deleteBtn.innerHTML = `🗑️ حذف <span class="visually-hidden">وظیفه ${task.title}</span>`;
+            setButtonContentSafe(deleteBtn, '🗑️ حذف', `وظیفه ${task.title}`);
 
             deleteBtn.addEventListener('click', () => {
                 deleteWrap.innerHTML = '';
@@ -498,7 +543,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const yesBtn = document.createElement('button');
                 yesBtn.type = 'button';
                 yesBtn.className = 'btn-action btn-confirm-danger';
-                yesBtn.innerHTML = `تایید حذف <span class="visually-hidden">وظیفه ${task.title}</span>`;
+                setButtonContentSafe(yesBtn, 'تایید حذف', `وظیفه ${task.title}`);
                 yesBtn.addEventListener('click', () => handleDeleteTask(task, yesBtn));
 
                 const noBtn = document.createElement('button');
@@ -532,7 +577,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۷. مدیریت رویداد ارسال فرم و ثبت وظیفه جدید (POST /api/tasks) {#e74c3c, 67}
+// ۷. مدیریت رویداد ارسال فرم و ثبت وظیفه جدید (POST /api/tasks) {#e74c3c, 66}
 // ==========================================
     taskForm.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -572,9 +617,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (!response.ok) {
-                const errData = await response.json();
-                const errMsg = errData.detail || 'ثبت وظیفه با خطا مواجه شد.';
-                throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+                const errData = await response.json().catch(() => ({}));
+                throw new Error(extractApiErrorMessage(errData, 'ثبت وظیفه با خطا مواجه شد.'));
             }
 
             const createdTask = await response.json();

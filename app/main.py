@@ -2,7 +2,7 @@
 # ==========================================
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from app.infrastructure.database import Base, engine
@@ -18,14 +18,25 @@ async def lifespan(app: FastAPI):
     yield
 # ==========================================
 
-# ۲. پیکربندی نمونه اصلی برنامه، فایل‌های ایستا و مسیر صفحه وب {#3498db, 26}
+# ۲. پیکربندی نمونه اصلی برنامه، هدرهای امنیتی و فایل‌های ایستا {#3498db, 37}
 # ==========================================
 app = FastAPI(
     title="سامانه مدیریت وظایف (Todo App)",
-    description="پروژه درس مهندسی نرم‌افزار - فاز اول: اسپرینت اول و دوم (توسعه و تکمیل قابلیت‌های اصلی بر اساس اسکرام)",
-    version="2.0.0",
+    description="پروژه درس مهندسی نرم‌افزار - فاز اول و دوم (توسعه با اسکرام، ارزیابی کیفیت ISO/IEC 25010 و آزمون نرم‌افزار)",
+    version="2.1.0",
     lifespan=lifespan
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    # اعمال هدرهای امنیتی پایه جهت پیشگیری از Clickjacking و MIME-type sniffing
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
 
 # تفکیک مسیرهای API از فایل‌های قالب: ثبت روتر مدیریت وظایف در برنامه اصلی
 app.include_router(task_router)
