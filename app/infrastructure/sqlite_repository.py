@@ -1,13 +1,14 @@
-# ۰. فراخوانی وابستگی‌های دامنه، مدل زیرساخت و نشست دیتابیس {#2ecc71, 7}
+# ۰. فراخوانی وابستگی‌های دامنه، مدل زیرساخت و نشست دیتابیس {#2ecc71, 8}
 # ==========================================
 from typing import List, Optional
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from app.domain.entities import TaskEntity
 from app.domain.interfaces import ITaskRepository
 from app.infrastructure.models import TaskModel
 # ==========================================
 
-# ۱. پیاده‌سازی مخزن داده SQLite و عملیات ماندگاری (Persistence) {#3498db, 77}
+# ۱. پیاده‌سازی مخزن داده SQLite، مدیریت تراکنش و ماندگاری (Persistence) {#3498db, 93}
 # ==========================================
 class SQLiteTaskRepository(ITaskRepository):
     """
@@ -28,17 +29,25 @@ class SQLiteTaskRepository(ITaskRepository):
             status=task.status,
             created_at=task.created_at
         )
-        self._db.add(db_task)
-        self._db.commit()
-        # دریافت شناسه خودافزا و مقادیر ثبت‌شده: بازخوانی وضعیت رکورد از دیتابیس پس از کامیت
-        self._db.refresh(db_task)
-
-        return self._to_entity(db_task)
+        try:
+            self._db.add(db_task)
+            self._db.commit()
+            # دریافت شناسه خودافزا و مقادیر ثبت‌شده: بازخوانی وضعیت رکورد از دیتابیس پس از کامیت
+            self._db.refresh(db_task)
+            return self._to_entity(db_task)
+        except SQLAlchemyError:
+            # بازگردانی ایمن تراکنش در صورت بروز خطای پایگاه داده برای جلوگیری از قفل شدن نشست
+            self._db.rollback()
+            raise
 
     def get_all(self) -> List[TaskEntity]:
-        """بازیابی کلیه وظایف به ترتیب نزولی زمان ثبت (جدیدترین‌ها اول)"""
-        # نمایش اولویت‌دار وظایف جدید: مرتب‌سازی نزولی رکوردها بر اساس ستون زمان ایجاد
-        db_tasks = self._db.query(TaskModel).order_by(TaskModel.created_at.desc()).all()
+        """بازیابی کلیه وظایف به ترتیب نزولی زمان ثبت و شناسه (جدیدترین‌ها اول)"""
+        # اعمال مرتب‌سازی قطعی با شناسه یکتا برای حفظ ترتیب هنگام ثبت هم‌زمان وظایف
+        db_tasks = (
+            self._db.query(TaskModel)
+            .order_by(TaskModel.created_at.desc(), TaskModel.id.desc())
+            .all()
+        )
         return [self._to_entity(item) for item in db_tasks]
 
     def get_by_id(self, task_id: int) -> Optional[TaskEntity]:
@@ -58,10 +67,14 @@ class SQLiteTaskRepository(ITaskRepository):
         db_task.title = task.title
         db_task.description = task.description
         db_task.status = task.status
-        # ثبت نهایی تغییرات بر روی دیسک: تضمین ماندگاری ویرایش پس از اجرای مجدد برنامه
-        self._db.commit()
-        self._db.refresh(db_task)
-        return self._to_entity(db_task)
+        try:
+            # ثبت نهایی تغییرات بر روی دیسک همراه با حفاظت تراکنش
+            self._db.commit()
+            self._db.refresh(db_task)
+            return self._to_entity(db_task)
+        except SQLAlchemyError:
+            self._db.rollback()
+            raise
 
     def delete(self, task_id: int) -> bool:
         """حذف فیزیکی رکورد وظیفه از پایگاه داده SQLite"""
@@ -69,9 +82,13 @@ class SQLiteTaskRepository(ITaskRepository):
         db_task = self._db.query(TaskModel).filter(TaskModel.id == task_id).first()
         if not db_task:
             return False
-        self._db.delete(db_task)
-        self._db.commit()
-        return True
+        try:
+            self._db.delete(db_task)
+            self._db.commit()
+            return True
+        except SQLAlchemyError:
+            self._db.rollback()
+            raise
 
     @staticmethod
     def _to_entity(model: TaskModel) -> TaskEntity:

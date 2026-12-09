@@ -1,8 +1,8 @@
 # ۰. فراخوانی ابزارهای اعتبارسنجی Pydantic، تایپ‌ها و ثابت‌های دامنه {#2ecc71, 6}
 # ==========================================
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
-from pydantic import BaseModel, Field, field_validator, ConfigDict
+from pydantic import BaseModel, Field, field_validator, field_serializer, ConfigDict
 from app.domain.entities import TITLE_MIN_LENGTH, TITLE_MAX_LENGTH, DESCRIPTION_MAX_LENGTH
 # ==========================================
 
@@ -63,17 +63,23 @@ class TaskUpdateSchema(TaskCreateSchema):
     pass
 # ==========================================
 
-# ۲. اسکیمای ساختار خروجی وظیفه و پیام حذف برای ارسال به کلاینت {#3498db, 22}
+# ۲. اسکیمای ساختار خروجی وظیفه و پیام حذف برای ارسال به کلاینت {#3498db, 28}
 # ==========================================
 class TaskResponseSchema(BaseModel):
     """
-    اسکیمای خروجی وظیفه برای ارسال به کلاینت
+    اسکیمای خروجی وظیفه برای ارسال به کلاینت با برچسب زمانی استاندارد UTC
     """
     id: int
     title: str
     description: Optional[str] = None
     status: str
     created_at: datetime
+
+    @field_serializer("created_at")
+    def serialize_created_at(self, dt: datetime) -> str:
+        # افزودن پسوند صریح Z برای جلوگیری از تفسیر اشتباه ساعت به عنوان زمان محلی در مرورگر
+        utc_dt = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+        return utc_dt.isoformat().replace("+00:00", "Z")
 
     # پشتیبانی از تبدیل مستقیم شیء دامنه به JSON: فعال‌سازی خواندن ویژگی‌های شیء
     model_config = ConfigDict(from_attributes=True)

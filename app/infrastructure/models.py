@@ -1,6 +1,6 @@
 # ۰. فراخوانی انواع ستون‌های SQLAlchemy، کلاس پایه و ثابت‌های طول {#2ecc71, 6}
 # ==========================================
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import Column, Integer, String, DateTime
 from app.domain.entities import TITLE_MAX_LENGTH, DESCRIPTION_MAX_LENGTH
 from app.infrastructure.database import Base
@@ -21,7 +21,7 @@ class TaskModel(Base):
     title = Column(String(TITLE_MAX_LENGTH), nullable=False, index=True)
     description = Column(String(DESCRIPTION_MAX_LENGTH), nullable=True)
     status = Column(String(50), nullable=False, default="انجام‌نشده")
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
 
     def __repr__(self) -> str:
         # تسهیل دیباگ و لاگ‌گیری: نمایش خلاصه مشخصات رکورد به صورت رشته خوانا
