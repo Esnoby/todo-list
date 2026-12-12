@@ -8,7 +8,7 @@ from app.domain.interfaces import ITaskRepository
 from app.infrastructure.models import TaskModel
 # ==========================================
 
-# ۱. پیاده‌سازی مخزن داده SQLite، مدیریت تراکنش و ماندگاری (Persistence) {#3498db, 93}
+# ۱. پیاده‌سازی مخزن داده SQLite، مدیریت تراکنش و ماندگاری (Persistence) {#3498db, 97}
 # ==========================================
 class SQLiteTaskRepository(ITaskRepository):
     """
@@ -16,6 +16,7 @@ class SQLiteTaskRepository(ITaskRepository):
     این کلاس به صورت جایگزین‌پذیر (Liskov Substitution) اینترفیس ITaskRepository را پیاده‌سازی می‌کند.
     """
 
+    # ۱.۱. سازنده کلاس و ثبت رکورد جدید با حفاظت تراکنش {#2ecc71, 24}
     def __init__(self, db_session: Session):
         # تزریق نشست فعال دیتابیس: جلوگیری از ایجاد وابستگی مستقیم به نحوه ساخت نشست
         self._db = db_session
@@ -40,6 +41,7 @@ class SQLiteTaskRepository(ITaskRepository):
             self._db.rollback()
             raise
 
+    # ۱.۲. متدهای بازیابی لیست و جستجو با شناسه یکتا {#1abc9c, 18}
     def get_all(self) -> List[TaskEntity]:
         """بازیابی کلیه وظایف به ترتیب نزولی زمان ثبت و شناسه (جدیدترین‌ها اول)"""
         # اعمال مرتب‌سازی قطعی با شناسه یکتا برای حفظ ترتیب هنگام ثبت هم‌زمان وظایف
@@ -58,6 +60,7 @@ class SQLiteTaskRepository(ITaskRepository):
             return None
         return self._to_entity(db_task)
 
+    # ۱.۳. متدهای ویرایش و حذف در پایگاه‌داده با Rollback {#e67e22, 32}
     def update(self, task: TaskEntity) -> Optional[TaskEntity]:
         """به‌روزرسانی عنوان، توضیحات و وضعیت وظیفه در پایگاه داده SQLite"""
         # جستجوی رکورد هدف پیش از ویرایش: اطمینان از وجود رکورد در جدول دیتابیس
@@ -90,6 +93,7 @@ class SQLiteTaskRepository(ITaskRepository):
             self._db.rollback()
             raise
 
+    # ۱.۴. نگاشت مدل ORM زیرساخت به موجودیت خالص دامنه {#9b59b6, 11}
     @staticmethod
     def _to_entity(model: TaskModel) -> TaskEntity:
         """تبدیل مدل زیرساخت (ORM) به موجودیت مستقل دامنه (Domain Entity)"""

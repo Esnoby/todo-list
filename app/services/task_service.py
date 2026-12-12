@@ -5,7 +5,7 @@ from app.domain.entities import TaskEntity, TaskNotFoundError
 from app.domain.interfaces import ITaskRepository, ITaskService
 # ==========================================
 
-# ۱. پیاده‌سازی لایه سرویس و قوانین تجاری مدیریت وظایف {#1abc9c, 73}
+# ۱. پیاده‌سازی لایه سرویس و قوانین تجاری مدیریت وظایف {#1abc9c, 76}
 # ==========================================
 class TaskService(ITaskService):
     """
@@ -13,6 +13,7 @@ class TaskService(ITaskService):
     این کلاس مسئول هماهنگی و منطق کار با وظایف است و صرفاً به اینترفیس انتزاعی ITaskRepository وابسته است (DIP).
     """
 
+    # ۱.۱. تزریق وابستگی مخزن، ایجاد و مشاهده فهرست وظایف {#3498db, 26}
     def __init__(self, repository: ITaskRepository):
         # رعایت اصل وارونگی وابستگی (DIP): دریافت مخزن از طریق اینترفیس انتزاعی
         self._repository = repository
@@ -39,6 +40,7 @@ class TaskService(ITaskService):
         # تفویض واکشی اطلاعات به لایه مخزن: حفظ جدایی منطق تجاری از کوئری‌های دیتابیس
         return self._repository.get_all()
 
+    # ۱.۲. ویرایش جزئیات و تغییر چرخشی وضعیت وظیفه {#f1c40f, 31}
     def update_task(self, task_id: int, title: str, description: Optional[str] = None) -> TaskEntity:
         """
         ویرایش عنوان و توضیحات وظیفه ثبت‌شده همراه با اعتبارسنجی عنوان جدید و بررسی وجود وظیفه
@@ -70,6 +72,7 @@ class TaskService(ITaskService):
             raise TaskNotFoundError(f"وظیفه‌ای با شناسه #{task_id} یافت نشد.")
         return updated_task
 
+    # ۱.۳. حذف وظیفه و مدیریت خطای عدم وجود شناسه {#e74c3c, 8}
     def delete_task(self, task_id: int) -> None:
         """
         حذف وظیفه ثبت‌شده از سیستم و مدیریت شرایط تلاش برای حذف وظیفه ناموجود

@@ -18,7 +18,7 @@ class TaskNotFoundError(LookupError):
     pass
 # ==========================================
 
-# ۲. تعریف موجودیت دامنه وظیفه، قوانین اعتبارسنجی و متدهای رفتاری {#3498db, 68}
+# ۲. تعریف موجودیت دامنه وظیفه، قوانین اعتبارسنجی و متدهای رفتاری {#3498db, 71}
 # ==========================================
 VALID_STATUSES = ("انجام‌نشده", "انجام‌شده")
 
@@ -29,6 +29,7 @@ class TaskEntity:
     موجودیت دامنه وظیفه (Domain Entity)
     مستقل از هرگونه فریم‌ورک یا دیتابیس خارجی مطابق با اصول معماری تمیز و طراحی شی‌گرا
     """
+    # ۲.۱. تعریف ویژگی‌های موجودیت و اعتبارسنجی اولیه ساخت {#f1c40f, 19}
     id: Optional[int]
     title: str
     description: Optional[str] = None
@@ -48,6 +49,7 @@ class TaskEntity:
         elif self.created_at.tzinfo is None:
             self.created_at = self.created_at.replace(tzinfo=timezone.utc)
 
+    # ۲.۲. متدهای رفتاری ویرایش جزئیات و تغییر وضعیت وظیفه {#1abc9c, 12}
     def update_details(self, title: str, description: Optional[str] = None) -> None:
         """ویرایش عنوان و توضیحات وظیفه همراه با اعتبارسنجی مجدد عنوان جدید و توضیحات"""
         # اعتبارسنجی عنوان و توضیحات جدید پیش از اعمال تغییر: تضمین حفظ سلامت موجودیت
@@ -60,6 +62,7 @@ class TaskEntity:
         self.status = "انجام‌شده" if self.status == "انجام‌نشده" else "انجام‌نشده"
         return self.status
 
+    # ۲.۳. متدهای داخلی اعتبارسنجی طول و پاک‌سازی متون {#9b59b6, 26}
     @staticmethod
     def _validate_and_clean_title(raw_title: str) -> str:
         if not isinstance(raw_title, str) or not raw_title.strip():

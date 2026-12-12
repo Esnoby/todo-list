@@ -27,7 +27,7 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-
+# ۲.۱. میان‌افزار امنیتی برای پاسخ‌های HTTP {#e67e22, 9}
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
     # اعمال هدرهای امنیتی پایه جهت پیشگیری از Clickjacking و MIME-type sniffing
@@ -37,7 +37,7 @@ async def add_security_headers(request: Request, call_next):
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     return response
 
-
+# ۲.۲. ثبت روتر API، فایل‌های ایستا و مسیر صفحه وب {#9b59b6, 17}
 # تفکیک مسیرهای API از فایل‌های قالب: ثبت روتر مدیریت وظایف در برنامه اصلی
 app.include_router(task_router)
 

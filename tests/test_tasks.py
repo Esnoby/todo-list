@@ -23,8 +23,9 @@ from app.infrastructure.sqlite_repository import SQLiteTaskRepository
 from app.services.task_service import TaskService
 # ==========================================
 
-# ۱. پیکربندی پایگاه‌داده ایزوله در حافظه و فیکسچرهای تست {#3498db, 32}
+# ۱. پیکربندی پایگاه‌داده ایزوله در حافظه و فیکسچرهای تست {#3498db, 34}
 # ==========================================
+# ۱.۱. پیکربندی موتور SQLite آزمایشی در حافظه رم {#f1c40f, 11}
 # جلوگیری از آلوده شدن دیتابیس اصلی پروژه: استفاده از SQLite موقت در حافظه رم
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
 
@@ -36,6 +37,7 @@ test_engine = create_engine(
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 
 
+# ۱.۲. فیکسچر بازسازی جداول و جایگزینی وابستگی دیتابیس {#1abc9c, 19}
 @pytest.fixture(autouse=True)
 def setup_test_db():
     # تضمین استقلال هر تست از تست‌های دیگر: بازسازی و پاک‌سازی کامل جداول در هر آزمون
@@ -57,12 +59,13 @@ app.dependency_overrides[get_db] = override_get_db
 client = TestClient(app)
 # ==========================================
 
-# ۲. پیاده‌سازی مخزن تستی در حافظه جهت ارزیابی اصل لیسکوف (LSP) {#f1c40f, 39}
+# ۲. پیاده‌سازی مخزن تستی در حافظه جهت ارزیابی اصل لیسکوف (LSP) {#f1c40f, 41}
 # ==========================================
 class InMemoryTaskRepository(ITaskRepository):
     """
     پیاده‌سازی تستی در حافظه جهت نمایش اصل جانشینی لیسکوف (LSP) و تفکیک تست از دیتابیس
     """
+    # ۲.۱. متدهای ایجاد و بازیابی در مخزن تستی حافظه {#3498db, 20}
     def __init__(self):
         # شبیه‌سازی جدول دیتابیس با لیست پایتون: حذف وابستگی تست واحد به موتور SQL
         self._items = []
@@ -83,6 +86,7 @@ class InMemoryTaskRepository(ITaskRepository):
                 return item
         return None
 
+    # ۲.۲. متدهای ویرایش و حذف در مخزن تستی حافظه {#9b59b6, 13}
     def update(self, task: TaskEntity):
         for idx, item in enumerate(self._items):
             if item.id == task.id:
@@ -98,8 +102,9 @@ class InMemoryTaskRepository(ITaskRepository):
         return False
 # ==========================================
 
-# ۳. آزمون‌های واحد لایه دامنه و سرویس بیزینس (Unit Tests) {#9b59b6, 48}
+# ۳. آزمون‌های واحد لایه دامنه و سرویس بیزینس (Unit Tests) {#9b59b6, 50}
 # ==========================================
+# ۳.۱. آزمون‌های مستقیم قوانین اعتبارسنجی موجودیت دامنه {#e67e22, 24}
 def test_domain_entity_validation_empty_title():
     """تست سطح دامنه: جلوگیری از ایجاد وظیفه با عنوان خالی"""
     with pytest.raises(ValueError):
@@ -124,6 +129,7 @@ def test_domain_entity_validation_length_and_whitespace_description():
         TaskEntity(id=None, title="عنوان معتبر", description="ت" * (DESCRIPTION_MAX_LENGTH + 1))
 
 
+# ۳.۲. آزمون سرویس با مخزن حافظه جهت تایید اصل لیسکوف (LSP) {#2ecc71, 22}
 def test_service_with_in_memory_repo_lsp():
     """تست لایه سرویس با استفاده از مخزن تستی در حافظه (تایید اصل لیسکوف)"""
     repo = InMemoryTaskRepository()
@@ -148,8 +154,9 @@ def test_service_with_in_memory_repo_lsp():
         service.delete_task(1)
 # ==========================================
 
-# ۴. آزمون‌های یکپارچگی ایجاد، مشاهده، EP و BVA (فاز اول و دوم) {#e67e22, 69}
+# ۴. آزمون‌های یکپارچگی ایجاد، مشاهده، EP و BVA (فاز اول و دوم) {#e67e22, 71}
 # ==========================================
+# ۴.۱. آزمون‌های ایجاد وظیفه و تکنیک‌های EP و BVA {#3498db, 56}
 def test_api_create_task_success():
     """TC-01: تست ثبت موفق وظیفه جدید با عنوان و توضیحات معتبر (Equivalence Partitioning - Valid)"""
     response = client.post(
@@ -206,6 +213,7 @@ def test_api_create_task_description_ep_and_bva():
     ).status_code == 422
 
 
+# ۴.۲. آزمون مشاهده فهرست وظایف و ترتیب نزولی {#1abc9c, 11}
 def test_api_list_tasks():
     """TC-06: تست مشاهده لیست وظایف ثبت‌شده و ترتیب نزولی جدیدترین وظایف"""
     client.post("/api/tasks", json={"title": "وظیفه اول"})
@@ -219,8 +227,9 @@ def test_api_list_tasks():
     assert tasks[1]["title"] == "وظیفه اول"
 # ==========================================
 
-# ۵. آزمون‌های ویرایش، تغییر وضعیت، حذف، خطاهای نامعتبر و ماندگاری {#1abc9c, 108}
+# ۵. آزمون‌های ویرایش، تغییر وضعیت، حذف، خطاهای نامعتبر و ماندگاری {#1abc9c, 111}
 # ==========================================
+# ۵.۱. آزمون‌های ویرایش، اعتبارسنجی مرزی ویرایش و خطای شناسه {#9b59b6, 47}
 def test_api_update_task_success():
     """TC-07: تست ویرایش موفق عنوان و توضیحات یک وظیفه ثبت‌شده"""
     create_res = client.post("/api/tasks", json={"title": "عنوان قدیم", "description": "توضیح قدیم"})
@@ -268,6 +277,7 @@ def test_api_update_nonexistent_and_invalid_id():
     assert client.put("/api/tasks/-3", json={"title": "عنوان جدید"}).status_code == 422
 
 
+# ۵.۲. آزمون‌های تغییر وضعیت رفت و برگشتی و حذف وظیفه {#f1c40f, 36}
 def test_api_toggle_task_status_both_directions():
     """TC-10: تست تغییر وضعیت رفت و برگشتی وظیفه بین انجام‌نشده و انجام‌شده"""
     create_res = client.post("/api/tasks", json={"title": "تمرین فاز دوم"})
@@ -304,6 +314,7 @@ def test_api_delete_task_and_nonexistent_errors():
     assert client.delete("/api/tasks/0").status_code == 422
 
 
+# ۵.۳. آزمون ماندگاری داده‌ها بین نشست‌های مجزای پایگاه‌داده {#e67e22, 23}
 def test_database_persistence_across_sessions():
     """TC-13: تست ماندگاری تغییرات ایجاد، ویرایش، تغییر وضعیت و حذف بین نشست‌های مجزا"""
     session1 = TestingSessionLocal()
@@ -329,8 +340,9 @@ def test_database_persistence_across_sessions():
     assert persisted_tasks[0].status == "انجام‌شده"
 # ==========================================
 
-# ۶. آزمون‌های رگرسیون و امنیتی مربوط به خطاهای کشف‌شده در فاز دوم {#e74c3c, 57}
+# ۶. آزمون‌های رگرسیون و امنیتی مربوط به خطاهای کشف‌شده در فاز دوم {#e74c3c, 59}
 # ==========================================
+# ۶.۱. آزمون رگرسیون امنیت DOM XSS و هدرهای HTTP (DEF-01) {#3498db, 20}
 def test_frontend_xss_safety_and_security_headers():
     """TC-14 (رگرسیون DEF-01): اطمینان از عدم استفاده از innerHTML ناامن برای عنوان در JS و وجود هدرهای امنیتی"""
     home_res = client.get("/")
@@ -351,6 +363,7 @@ def test_frontend_xss_safety_and_security_headers():
     assert res.json()["title"] == xss_payload
 
 
+# ۶.۲. آزمون‌های رگرسیون ترتیب قطعی و Rollback مخزن (DEF-03) {#9b59b6, 35}
 def test_deterministic_tiebreaker_sort_order_for_same_timestamp():
     """TC-15 (رگرسیون DEF-03): حفظ ترتیب نزولی شناسه هنگام برابری دقیق زمان ایجاد (timestamp)"""
     fixed_time = datetime(2026, 12, 9, 12, 0, 0)

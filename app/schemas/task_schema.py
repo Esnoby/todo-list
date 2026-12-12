@@ -6,13 +6,14 @@ from pydantic import BaseModel, Field, field_validator, field_serializer, Config
 from app.domain.entities import TITLE_MIN_LENGTH, TITLE_MAX_LENGTH, DESCRIPTION_MAX_LENGTH
 # ==========================================
 
-# ۱. اسکیمای اعتبارسنجی ورودی ایجاد و ویرایش وظیفه (Input Validation) {#9b59b6, 55}
+# ۱. اسکیمای اعتبارسنجی ورودی ایجاد و ویرایش وظیفه (Input Validation) {#9b59b6, 57}
 # ==========================================
 class TaskCreateSchema(BaseModel):
     """
     اسکیمای اعتبارسنجی ورودی جهت ایجاد وظیفه جدید
     جلوگیری از ثبت وظیفه با عنوان خالی/نامعتبر، نقض محدودیت طول کاراکترها و توضیحات اسپیس خالی
     """
+    # ۱.۱. فیلدهای ورودی و اعتبارسنجی عنوان {#f1c40f, 24}
     title: str = Field(
         ...,
         description=f"عنوان وظیفه (الزامی، حداقل {TITLE_MIN_LENGTH} و حداکثر {TITLE_MAX_LENGTH} کاراکتر)"
@@ -37,6 +38,7 @@ class TaskCreateSchema(BaseModel):
             raise ValueError(f"عنوان وظیفه نمی‌تواند بیش از {TITLE_MAX_LENGTH} کاراکتر باشد.")
         return cleaned
 
+    # ۱.۲. اعتبارسنجی توضیحات و اسکیمای ویرایش وظیفه {#1abc9c, 24}
     @field_validator("description", mode="before")
     @classmethod
     def validate_description(cls, v: Optional[str]) -> Optional[str]:

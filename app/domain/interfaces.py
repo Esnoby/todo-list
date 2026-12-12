@@ -5,7 +5,7 @@ from typing import List, Optional
 from app.domain.entities import TaskEntity
 # ==========================================
 
-# ۱. تعریف قرارداد انتزاعی مخزن داده (Repository Interface) {#f1c40f, 37}
+# ۱. تعریف قرارداد انتزاعی مخزن داده (Repository Interface) {#f1c40f, 39}
 # ==========================================
 class ITaskRepository(ABC):
     """
@@ -13,6 +13,7 @@ class ITaskRepository(ABC):
     طبق اصل وارونگی وابستگی (DIP) و اصل تفکیک اینترفیس (ISP)
     """
 
+    # ۱.۱. متدهای ایجاد و واکشی وظایف از مخزن {#3498db, 18}
     @abstractmethod
     def create(self, task: TaskEntity) -> TaskEntity:
         """ذخیره‌سازی یک وظیفه جدید در پایگاه داده"""
@@ -31,6 +32,7 @@ class ITaskRepository(ABC):
         # اجبار کلاس‌های فرزند به پیاده‌سازی جستجو با شناسه: پشتیبانی از دسترسی مستقیم
         pass
 
+    # ۱.۲. متدهای به‌روزرسانی و حذف در مخزن داده {#1abc9c, 11}
     @abstractmethod
     def update(self, task: TaskEntity) -> Optional[TaskEntity]:
         """به‌روزرسانی اطلاعات یا وضعیت یک وظیفه موجود در پایگاه داده"""
@@ -44,13 +46,14 @@ class ITaskRepository(ABC):
         pass
 # ==========================================
 
-# ۲. تعریف قرارداد انتزاعی سرویس بیزینس (Service Interface) {#9b59b6, 36}
+# ۲. تعریف قرارداد انتزاعی سرویس بیزینس (Service Interface) {#9b59b6, 38}
 # ==========================================
 class ITaskService(ABC):
     """
     اینترفیس لایه سرویس بیزینس (Service Interface)
     """
 
+    # ۲.۱. عملیات ایجاد و دریافت فهرست وظایف {#e67e22, 12}
     @abstractmethod
     def create_task(self, title: str, description: Optional[str] = None) -> TaskEntity:
         """اعتبارسنجی بیزینس و ثبت وظیفه جدید"""
@@ -63,6 +66,7 @@ class ITaskService(ABC):
         # جداسازی لایه کنترلر از منطق بازیابی: تعریف امضای استاندارد دریافت فهرست وظایف
         pass
 
+    # ۲.۲. عملیات ویرایش، تغییر وضعیت و حذف وظایف {#2ecc71, 17}
     @abstractmethod
     def update_task(self, task_id: int, title: str, description: Optional[str] = None) -> TaskEntity:
         """ویرایش عنوان و توضیحات یک وظیفه ثبت‌شده با بررسی وجود و اعتبار آن"""

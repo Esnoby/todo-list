@@ -19,8 +19,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const alertBanner = document.getElementById('alert-banner');
 // ==========================================
 
-// ۱. اعتبارسنجی یکپارچه طول کاراکترها، جلوگیری از اسپیس خالی و همگام‌سازی ARIA {#9b59b6, 105}
+// ۱. اعتبارسنجی یکپارچه طول کاراکترها، جلوگیری از اسپیس خالی و همگام‌سازی ARIA {#9b59b6, 108}
 // ==========================================
+    // ۱.۱. توابع کمکی ارقام فارسی، شمارنده و بررسی قوانین طول و فاصله {#3498db, 35}
     const toPersianDigits = (value) => String(value).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 
     const updateCharCounter = (el, counterEl, maxLen) => {
@@ -56,6 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return '';
     };
 
+    // ۱.۲. توابع اتصال پیام خطا و همگام‌سازی ویژگی‌های ARIA {#f1c40f, 38}
     // اتصال پویا شناسه پیام خطا به aria-describedby تنها در زمان نامعتبر بودن فیلد
     const linkError = (el, shown) => {
         const errorId = el.dataset.error;
@@ -94,6 +96,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return !isInvalid;
     };
 
+    // ۱.۳. اتصال رویدادهای اعتبارسنجی بلادرنگ به فیلدهای فرم {#e67e22, 30}
     const bindValidationHandlers = (titleEl, titleErrTextEl, titleCounterEl, descEl, descErrTextEl, descCounterEl) => {
         updateCharCounter(titleEl, titleCounterEl, TITLE_MAX_LENGTH);
         updateCharCounter(descEl, descCounterEl, DESC_MAX_LENGTH);
@@ -126,8 +129,9 @@ document.addEventListener('DOMContentLoaded', () => {
     bindValidationHandlers(titleInput, mainTitleErrorText, titleCounter, descInput, mainDescErrorText, descCounter);
 // ==========================================
 
-// ۲. توابع کمکی نمایش اعلان‌ها، استخراج خطای API، ساخت ایمن دکمه و تاریخ شمسی {#3498db, 55}
+// ۲. توابع کمکی نمایش اعلان‌ها، استخراج خطای API، ساخت ایمن دکمه و تاریخ شمسی {#3498db, 57}
 // ==========================================
+    // ۲.۱. مدیریت بنر اعلان‌ها و استخراج خوانای خطای API {#9b59b6, 28}
     let alertTimeout = null;
     const showAlert = (message, type = 'success') => {
         // جلوگیری از تداخل تایمرهای قبلی: پاک‌سازی تایمر فعال پیش از نمایش پیام جدید
@@ -156,6 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return fallbackMsg;
     };
 
+    // ۲.۲. ساخت ایمن دکمه‌ها بدون تزریق HTML و فرمت تاریخ UTC شمسی {#1abc9c, 25}
     // ساخت ایمن متن دکمه همراه با متن کمکی صفحه‌خوان با textContent جهت پیشگیری کامل از XSS (رفع DEF-01)
     const setButtonContentSafe = (btn, visibleLabel, hiddenLabelText) => {
         btn.replaceChildren(document.createTextNode(`${visibleLabel} `));
@@ -206,8 +211,9 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۴. عملیات اسپرینت دوم: تغییر وضعیت، ویرایش و حذف وظیفه در سرور {#f1c40f, 70}
+// ۴. عملیات اسپرینت دوم: تغییر وضعیت، ویرایش و حذف وظیفه در سرور {#f1c40f, 73}
 // ==========================================
+    // ۴.۱. تغییر چرخشی وضعیت انجام وظیفه (PATCH) {#2ecc71, 21}
     // ارسال درخواست تغییر وضعیت انجام وظیفه (PATCH /api/tasks/{id}/toggle)
     const handleToggleStatus = async (task, btnEl) => {
         btnEl.disabled = true;
@@ -229,6 +235,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    // ۴.۲. ارسال تغییرات ویرایش عنوان و توضیحات (PUT) {#3498db, 28}
     // ارسال درخواست ویرایش عنوان و توضیحات وظیفه (PUT /api/tasks/{id})
     const handleUpdateTask = async (taskId, newTitle, newDesc, submitBtnEl) => {
         submitBtnEl.disabled = true;
@@ -257,6 +264,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    // ۴.۳. حذف وظیفه از پایگاه‌داده با تایید سریع (DELETE) {#e74c3c, 19}
     // ارسال درخواست حذف وظیفه ثبت‌شده (DELETE /api/tasks/{id})
     const handleDeleteTask = async (task, confirmBtnEl) => {
         confirmBtnEl.disabled = true;
@@ -278,7 +286,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۵. ساخت فرم ویرایش درجا (Inline Edit) در داخل کارت وظیفه {#9b59b6, 161}
+// ۵. ساخت فرم ویرایش درجا (Inline Edit) در داخل کارت وظیفه {#9b59b6, 164}
 // ==========================================
     const openInlineEdit = (task, taskCard) => {
         taskCard.innerHTML = '';
@@ -287,6 +295,7 @@ document.addEventListener('DOMContentLoaded', () => {
         editForm.className = 'inline-edit-form';
         editForm.noValidate = true;
 
+        // ۵.۱. ساخت گروه ورودی عنوان جدید در فرم ویرایش درجا {#f1c40f, 57}
         const titleGroup = document.createElement('div');
         titleGroup.className = 'form-group';
 
@@ -344,6 +353,7 @@ document.addEventListener('DOMContentLoaded', () => {
         titleGroup.appendChild(editTitleInput);
         titleGroup.appendChild(titleError);
 
+        // ۵.۲. ساخت گروه ورودی توضیحات و شمارنده کاراکتر در ویرایش {#1abc9c, 52}
         const descGroup = document.createElement('div');
         descGroup.className = 'form-group';
 
@@ -396,6 +406,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         bindValidationHandlers(editTitleInput, titleErrorText, editTitleCounter, editDescInput, descErrorText, editDescCounter);
 
+        // ۵.۳. دکمه‌های ذخیره/انصراف و اعتبارسنجی ارسال فرم ویرایش {#e67e22, 43}
         const actionsDiv = document.createElement('div');
         actionsDiv.className = 'inline-edit-actions';
 
@@ -441,7 +452,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۶. ساخت و رندر ایمن کارت‌های وظایف و دکمه‌های عملیاتی در رابط کاربری {#e67e22, 134}
+// ۶. ساخت و رندر ایمن کارت‌های وظایف و دکمه‌های عملیاتی در رابط کاربری {#e67e22, 137}
 // ==========================================
     const renderTasks = (tasks) => {
         taskCountBadge.textContent = `${tasks.length} وظیفه`;
@@ -457,6 +468,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tasksContainer.innerHTML = '';
 
         tasks.forEach(task => {
+            // ۶.۱. رندر هدر کارت (شناسه، عنوان ایمن و نشان وضعیت) {#3498db, 37}
             const isDone = task.status === 'انجام‌شده';
             const taskCard = document.createElement('article');
             taskCard.className = `task-item${isDone ? ' completed' : ''}`;
@@ -494,6 +506,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 taskCard.appendChild(descP);
             }
 
+            // ۶.۲. رندر ایمن تاریخ ثبت و دکمه‌های تغییر وضعیت/ویرایش {#9b59b6, 31}
             const footer = document.createElement('div');
             footer.className = 'task-item-footer';
 
@@ -525,6 +538,7 @@ document.addEventListener('DOMContentLoaded', () => {
             setButtonContentSafe(editBtn, '✏️ ویرایش', `وظیفه ${task.title}`);
             editBtn.addEventListener('click', () => openInlineEdit(task, taskCard));
 
+            // ۶.۳. رندر دکمه حذف و تایید سریع درجا (Inline Confirm) {#e74c3c, 50}
             const deleteWrap = document.createElement('span');
             const deleteBtn = document.createElement('button');
             deleteBtn.type = 'button';

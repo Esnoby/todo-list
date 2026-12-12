@@ -1,9 +1,8 @@
-# ۰. فراخوانی کتابخانه‌های شبکه، مرورگر و وب‌سرور Uvicorn {#2ecc71, 8}
+# ۰. فراخوانی کتابخانه‌های شبکه، مرورگر و وب‌سرور Uvicorn {#2ecc71, 7}
 # ==========================================
 import os
 import socket
 import threading
-import time
 import webbrowser
 import uvicorn
 # ==========================================
