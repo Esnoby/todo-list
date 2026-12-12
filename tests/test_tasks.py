@@ -1,14 +1,20 @@
-# ۰. فراخوانی ابزارهای آزمون Pytest، کلاینت تست و ماژول‌های برنامه {#2ecc71, 23}
+# ۰. فراخوانی ابزارهای آزمون خودکار، پایگاه‌داده آزمایشی و اجزای برنامه {#2ecc71, 29}
 # ==========================================
+# ابزار جستجوی الگوهای متنی برای بررسی امنیتی کد اسکریپت صفحه
 import re
+# ابزار ساخت تاریخ آزمایشی در آزمون‌های مرتب‌سازی
 from datetime import datetime
+# ابزار اجرای آزمون‌های خودکار
 import pytest
+# ابزار شبیه‌سازی ارسال درخواست کاربر بدون نیاز به روشن کردن واقعی سرور
 from fastapi.testclient import TestClient
+# ابزارهای ساخت پایگاه‌داده موقت داخل حافظه رم برای آزمون‌های ایزوله
 from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+# فراخوانی برنامه اصلی، پایگاه‌داده، موجودیت‌ها، قراردادها و سرویس برنامه
 from app.main import app
 from app.infrastructure.database import Base, get_db
 from app.domain.entities import (
@@ -23,12 +29,12 @@ from app.infrastructure.sqlite_repository import SQLiteTaskRepository
 from app.services.task_service import TaskService
 # ==========================================
 
-# ۱. پیکربندی پایگاه‌داده ایزوله در حافظه و فیکسچرهای تست {#3498db, 34}
+# ۱. راه‌اندازی پایگاه‌داده موقت داخل حافظه رم و اتصال کلاینت آزمون {#3498db, 34}
 # ==========================================
-# ۱.۱. پیکربندی موتور SQLite آزمایشی در حافظه رم {#f1c40f, 11}
-# جلوگیری از آلوده شدن دیتابیس اصلی پروژه: استفاده از SQLite موقت در حافظه رم
+# ساخت پایگاه‌داده موقت درون حافظه رم تا به فایل اصلی داده‌های کاربر آسیبی نرسد
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
 
+# ایجاد موتور پایگاه‌داده آزمایشی با اشتراک نشست برای تمام بخش‌های آزمون
 test_engine = create_engine(
     SQLALCHEMY_DATABASE_URL,
     connect_args={"check_same_thread": False},
@@ -37,15 +43,15 @@ test_engine = create_engine(
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 
 
-# ۱.۲. فیکسچر بازسازی جداول و جایگزینی وابستگی دیتابیس {#1abc9c, 19}
+# این تابع خودکار قبل و بعد از هر آزمون جدول‌ها را می‌سازد و پاک می‌کند تا آزمون‌ها تداخل نداشته باشند
 @pytest.fixture(autouse=True)
 def setup_test_db():
-    # تضمین استقلال هر تست از تست‌های دیگر: بازسازی و پاک‌سازی کامل جداول در هر آزمون
     Base.metadata.create_all(bind=test_engine)
     yield
     Base.metadata.drop_all(bind=test_engine)
 
 
+# تابع جایگزین که به جای پایگاه‌داده واقعی، پایگاه‌داده آزمایشی را به برنامه تحویل می‌دهد
 def override_get_db():
     db = TestingSessionLocal()
     try:
@@ -54,40 +60,42 @@ def override_get_db():
         db.close()
 
 
-# جایگزینی وابستگی دیتابیس اصلی با دیتابیس تستی در کلاینت FastAPI
+# جایگزینی وابستگی پایگاه‌داده اصلی برنامه با نسخه آزمایشی و ساخت کلاینت آزمون
 app.dependency_overrides[get_db] = override_get_db
 client = TestClient(app)
 # ==========================================
 
-# ۲. پیاده‌سازی مخزن تستی در حافظه جهت ارزیابی اصل لیسکوف (LSP) {#f1c40f, 41}
+# ۲. مخزن آزمایشی داخل حافظه برای بررسی قابل جایگزین بودن مخازن {#f1c40f, 44}
 # ==========================================
 class InMemoryTaskRepository(ITaskRepository):
     """
-    پیاده‌سازی تستی در حافظه جهت نمایش اصل جانشینی لیسکوف (LSP) و تفکیک تست از دیتابیس
+    نسخه آزمایشی مخزن داده که اطلاعات را به جای پایگاه‌داده درون فهرست حافظه رم نگه می‌دارد
     """
-    # ۲.۱. متدهای ایجاد و بازیابی در مخزن تستی حافظه {#3498db, 20}
     def __init__(self):
-        # شبیه‌سازی جدول دیتابیس با لیست پایتون: حذف وابستگی تست واحد به موتور SQL
+        # لیست آزمایشی نگهداری وظایف و شمارنده شماره یکتا
         self._items = []
         self._counter = 1
 
     def create(self, task: TaskEntity) -> TaskEntity:
+        # دادن شماره یکتا به وظیفه و ذخیره آن در فهرست حافظه
         task.id = self._counter
         self._counter += 1
         self._items.append(task)
         return task
 
     def get_all(self):
+        # برگرداندن فهرست به صورت برعکس تا جدیدترین وظیفه اول باشد
         return list(reversed(self._items))
 
     def get_by_id(self, task_id: int):
+        # جستجو میان وظایف ذخیره‌شده بر اساس شماره یکتا
         for item in self._items:
             if item.id == task_id:
                 return item
         return None
 
-    # ۲.۲. متدهای ویرایش و حذف در مخزن تستی حافظه {#9b59b6, 13}
     def update(self, task: TaskEntity):
+        # جایگزین کردن وظیفه ویرایش‌شده درون فهرست آزمایشی
         for idx, item in enumerate(self._items):
             if item.id == task.id:
                 self._items[idx] = task
@@ -95,6 +103,7 @@ class InMemoryTaskRepository(ITaskRepository):
         return None
 
     def delete(self, task_id: int) -> bool:
+        # حذف وظیفه از فهرست آزمایشی در صورت پیدا شدن شماره یکتا
         for idx, item in enumerate(self._items):
             if item.id == task_id:
                 self._items.pop(idx)
@@ -102,39 +111,44 @@ class InMemoryTaskRepository(ITaskRepository):
         return False
 # ==========================================
 
-# ۳. آزمون‌های واحد لایه دامنه و سرویس بیزینس (Unit Tests) {#9b59b6, 50}
+# ۳. آزمون‌های واحد لایه هسته و منطق برنامه {#9b59b6, 56}
 # ==========================================
-# ۳.۱. آزمون‌های مستقیم قوانین اعتبارسنجی موجودیت دامنه {#e67e22, 24}
 def test_domain_entity_validation_empty_title():
-    """تست سطح دامنه: جلوگیری از ایجاد وظیفه با عنوان خالی"""
+    """آزمون هسته برنامه: اطمینان از خطا دادن هنگام ثبت عنوان کاملاً خالی"""
+    # انتظار داریم ساخت وظیفه با عنوان خالی باعث خطای مقدار شود
     with pytest.raises(ValueError):
         TaskEntity(id=None, title="")
 
 
 def test_domain_entity_validation_whitespace_title():
-    """تست سطح دامنه: جلوگیری از ایجاد وظیفه با عنوان شامل صرفاً فاصله"""
+    """آزمون هسته برنامه: اطمینان از رد شدن عنوانی که فقط فاصله است"""
     with pytest.raises(ValueError):
         TaskEntity(id=None, title="     ")
 
 
 def test_domain_entity_validation_length_and_whitespace_description():
-    """تست سطح دامنه: بررسی حداقل و حداکثر طول عنوان/توضیحات و رد توضیحات اسپیس خالی"""
+    """آزمون هسته برنامه: بررسی حداقل و حداکثر طول عنوان و توضیحات و رد توضیحات فاصله خالی"""
+    # عنوان کمتر از حداقل سه حرف باید خطا بدهد
     with pytest.raises(ValueError):
         TaskEntity(id=None, title="اب")
+    # عنوان بیشتر از سقف صد حرف باید خطا بدهد
     with pytest.raises(ValueError):
         TaskEntity(id=None, title="الف" * (TITLE_MAX_LENGTH + 1))
+    # توضیحات به صورت فقط فاصله خالی باید خطا بدهد
     with pytest.raises(ValueError):
         TaskEntity(id=None, title="عنوان معتبر", description="    ")
+    # توضیحات بیشتر از سقف پانصد حرف باید خطا بدهد
     with pytest.raises(ValueError):
         TaskEntity(id=None, title="عنوان معتبر", description="ت" * (DESCRIPTION_MAX_LENGTH + 1))
 
 
-# ۳.۲. آزمون سرویس با مخزن حافظه جهت تایید اصل لیسکوف (LSP) {#2ecc71, 22}
 def test_service_with_in_memory_repo_lsp():
-    """تست لایه سرویس با استفاده از مخزن تستی در حافظه (تایید اصل لیسکوف)"""
+    """آزمون سرویس منطق برنامه با مخزن حافظه برای تایید جایگزینی‌پذیری مخزن‌ها"""
+    # ساخت سرویس با مخزن حافظه به جای پایگاه‌داده واقعی
     repo = InMemoryTaskRepository()
     service = TaskService(repository=repo)
 
+    # آزمودن ثبت، ویرایش، تغییر وضعیت و حذف پشت سر هم در لایه منطق
     created = service.create_task("تسک تستی", "توضیحات تست")
     assert created.id == 1
     assert created.title == "تسک تستی"
@@ -150,30 +164,34 @@ def test_service_with_in_memory_repo_lsp():
     service.delete_task(1)
     assert len(service.list_tasks()) == 0
 
+    # تلاش برای حذف دوباره همان وظیفه حذف‌شده باید خطای پیدا نشدن وظیفه بدهد
     with pytest.raises(TaskNotFoundError):
         service.delete_task(1)
 # ==========================================
 
-# ۴. آزمون‌های یکپارچگی ایجاد، مشاهده، EP و BVA (فاز اول و دوم) {#e67e22, 71}
+# ۴. آزمون‌های یکپارچگی ایجاد و مشاهده وظایف و بررسی مرزهای ورودی {#e67e22, 80}
 # ==========================================
-# ۴.۱. آزمون‌های ایجاد وظیفه و تکنیک‌های EP و BVA {#3498db, 56}
 def test_api_create_task_success():
-    """TC-01: تست ثبت موفق وظیفه جدید با عنوان و توضیحات معتبر (Equivalence Partitioning - Valid)"""
+    """آزمون ثبت موفق وظیفه جدید همراه با حذف فاصله‌های اضافی و برچسب ساعت جهانی"""
+    # ارسال درخواست ثبت با فاصله اضافی در ابتدا و انتهای متن
     response = client.post(
         "/api/tasks",
         json={"title": "  یادگیری اسکرام  ", "description": "  مطالعه کتاب راهنمای اسکرام  "}
     )
+    # کد دویست و یک یعنی وظیفه با موفقیت ساخته شد
     assert response.status_code == 201
     data = response.json()
     assert data["id"] is not None
+    # مطمئن می‌شویم فاصله‌های ابتدا و انتها تمیز شده‌اند
     assert data["title"] == "یادگیری اسکرام"
     assert data["description"] == "مطالعه کتاب راهنمای اسکرام"
     assert data["status"] == "انجام‌نشده"
+    # بررسی وجود علامت زمان جهانی در انتهای ساعت برای نمایش دقیق در مرورگر
     assert data["created_at"].endswith("Z")
 
 
 def test_api_create_task_optional_description():
-    """TC-02: تست ثبت وظیفه بدون توضیحات (اختیاری بودن فیلد توضیحات)"""
+    """آزمون ثبت موفق وظیفه بدون ارسال فیلد اختیاری توضیحات"""
     response = client.post(
         "/api/tasks",
         json={"title": "خرید کتاب مهندسی نرم‌افزار"}
@@ -186,40 +204,46 @@ def test_api_create_task_optional_description():
 
 
 def test_api_create_task_validation_empty_and_whitespace_title():
-    """TC-03: تست رد عنوان خالی و صرفاً فاصله در ایجاد وظیفه (EP - Invalid)"""
+    """آزمون جلوگیری از ثبت وظیفه با عنوان خالی یا فقط فاصله با کد خطای ۴۲۲"""
     assert client.post("/api/tasks", json={"title": ""}).status_code == 422
     assert client.post("/api/tasks", json={"title": "    "}).status_code == 422
 
 
 def test_api_create_task_title_bva_boundaries():
-    """TC-04: تست تحلیل مقادیر مرزی برای طول عنوان در ایجاد وظیفه (BVA: 2, 3, 100, 101)"""
+    """آزمون مقادیر مرزی طول عنوان شامل دو، سه، صد و صد و یک کاراکتر"""
+    # دو حرف یا دو حرف همراه با فاصله باید با کد ۴۲۲ رد شوند
     assert client.post("/api/tasks", json={"title": "اب"}).status_code == 422
     assert client.post("/api/tasks", json={"title": "  اب  "}).status_code == 422
+    # دقیقاً سه حرف (حداقل) و صد حرف (حداکثر) باید با کد ۲۰۱ پذیرفته شوند
     assert client.post("/api/tasks", json={"title": "ت" * TITLE_MIN_LENGTH}).status_code == 201
     assert client.post("/api/tasks", json={"title": "م" * TITLE_MAX_LENGTH}).status_code == 201
+    # صد و یک حرف (بیشتر از سقف) باید با کد ۴۲۲ رد شود
     assert client.post("/api/tasks", json={"title": "ا" * (TITLE_MAX_LENGTH + 1)}).status_code == 422
 
 
 def test_api_create_task_description_ep_and_bva():
-    """TC-05: تست EP و BVA برای فیلد توضیحات (اسپیس خالی نامعتبر و مرز 500/501 کاراکتر)"""
+    """آزمون رد توضیحات به صورت فاصله خالی و بررسی مرز پانصد و پانصد و یک کاراکتر"""
+    # توضیحات فقط فاصله باید با کد ۴۲۲ رد شود
     assert client.post("/api/tasks", json={"title": "عنوان معتبر", "description": "     "}).status_code == 422
+    # پانصد کاراکتر مجاز است و ثبت می‌شود
     assert client.post(
         "/api/tasks",
         json={"title": "عنوان معتبر", "description": "د" * DESCRIPTION_MAX_LENGTH}
     ).status_code == 201
+    # پانصد و یک کاراکتر غیرمجاز است و رد می‌شود
     assert client.post(
         "/api/tasks",
         json={"title": "عنوان معتبر", "description": "ب" * (DESCRIPTION_MAX_LENGTH + 1)}
     ).status_code == 422
 
 
-# ۴.۲. آزمون مشاهده فهرست وظایف و ترتیب نزولی {#1abc9c, 11}
 def test_api_list_tasks():
-    """TC-06: تست مشاهده لیست وظایف ثبت‌شده و ترتیب نزولی جدیدترین وظایف"""
+    """آزمون دریافت فهرست وظایف و اطمینان از قرار گرفتن جدیدترین وظیفه در بالا"""
     client.post("/api/tasks", json={"title": "وظیفه اول"})
     client.post("/api/tasks", json={"title": "وظیفه دوم"})
 
     response = client.get("/api/tasks")
+    # کد دویست یعنی دریافت لیست موفق بود و ترتیب نیز نزولی است
     assert response.status_code == 200
     tasks = response.json()
     assert len(tasks) == 2
@@ -227,14 +251,15 @@ def test_api_list_tasks():
     assert tasks[1]["title"] == "وظیفه اول"
 # ==========================================
 
-# ۵. آزمون‌های ویرایش، تغییر وضعیت، حذف، خطاهای نامعتبر و ماندگاری {#1abc9c, 111}
+# ۵. آزمون‌های ویرایش، تغییر وضعیت، حذف، خطاهای نامعتبر و ماندگاری {#1abc9c, 121}
 # ==========================================
-# ۵.۱. آزمون‌های ویرایش، اعتبارسنجی مرزی ویرایش و خطای شناسه {#9b59b6, 47}
 def test_api_update_task_success():
-    """TC-07: تست ویرایش موفق عنوان و توضیحات یک وظیفه ثبت‌شده"""
+    """آزمون ویرایش موفق عنوان و توضیحات یک وظیفه ثبت‌شده"""
+    # ابتدا یک وظیفه می‌سازیم تا شماره آن را به دست بیاوریم
     create_res = client.post("/api/tasks", json={"title": "عنوان قدیم", "description": "توضیح قدیم"})
     task_id = create_res.json()["id"]
 
+    # سپس درخواست ویرایش روی همان شماره ارسال و تغییرات بررسی می‌شوند
     update_res = client.put(
         f"/api/tasks/{task_id}",
         json={"title": "عنوان ویرایش‌شده", "description": "توضیح ویرایش‌شده"}
@@ -247,10 +272,11 @@ def test_api_update_task_success():
 
 
 def test_api_update_task_bva_and_invalid_inputs():
-    """TC-08: تست BVA و اعتبارسنجی در ویرایش وظیفه و دست‌نخورده ماندن مقدار قبلی"""
+    """آزمون بررسی قوانین اعتبارسنجی و مرزهای طول هنگام ویرایش وظیفه"""
     create_res = client.post("/api/tasks", json={"title": "عنوان معتبر اولیه", "description": "توضیح اولیه"})
     task_id = create_res.json()["id"]
 
+    # تمام ورودی‌های نامعتبر در ویرایش باید با کد ۴۲۲ رد شوند
     assert client.put(f"/api/tasks/{task_id}", json={"title": ""}).status_code == 422
     assert client.put(f"/api/tasks/{task_id}", json={"title": "     "}).status_code == 422
     assert client.put(f"/api/tasks/{task_id}", json={"title": "اب"}).status_code == 422
@@ -264,6 +290,7 @@ def test_api_update_task_bva_and_invalid_inputs():
         json={"title": "عنوان معتبر جدید", "description": "پ" * (DESCRIPTION_MAX_LENGTH + 1)}
     ).status_code == 422
 
+    # ویرایش دقیقاً روی سقف مجاز صد حرف عنوان و پانصد حرف توضیحات باید موفق باشد
     assert client.put(
         f"/api/tasks/{task_id}",
         json={"title": "س" * TITLE_MAX_LENGTH, "description": "پ" * DESCRIPTION_MAX_LENGTH}
@@ -271,52 +298,56 @@ def test_api_update_task_bva_and_invalid_inputs():
 
 
 def test_api_update_nonexistent_and_invalid_id():
-    """TC-09: تست مدیریت شرایط نامعتبر در ویرایش (شناسه ناموجود 404 و شناسه <= 0 با 422)"""
+    """آزمون مدیریت ویرایش وظیفه ناموجود و شماره شناسه نامعتبر"""
+    # شناسه ناموجود ۹۹۹۹ باید خطای ۴۰۴ بدهد و شناسه صفر یا منفی باید خطای ۴۲۲ بدهد
     assert client.put("/api/tasks/9999", json={"title": "عنوان جدید"}).status_code == 404
     assert client.put("/api/tasks/0", json={"title": "عنوان جدید"}).status_code == 422
     assert client.put("/api/tasks/-3", json={"title": "عنوان جدید"}).status_code == 422
 
 
-# ۵.۲. آزمون‌های تغییر وضعیت رفت و برگشتی و حذف وظیفه {#f1c40f, 36}
 def test_api_toggle_task_status_both_directions():
-    """TC-10: تست تغییر وضعیت رفت و برگشتی وظیفه بین انجام‌نشده و انجام‌شده"""
+    """آزمون تغییر وضعیت وظیفه از انجام‌نشده به انجام‌شده و برگشت دوباره آن"""
     create_res = client.post("/api/tasks", json={"title": "تمرین فاز دوم"})
     task_id = create_res.json()["id"]
     assert create_res.json()["status"] == "انجام‌نشده"
 
+    # تغییر اول باید وضعیت را به انجام‌شده ببرد
     toggle_1 = client.patch(f"/api/tasks/{task_id}/toggle")
     assert toggle_1.status_code == 200
     assert toggle_1.json()["status"] == "انجام‌شده"
 
+    # تغییر دوم باید وضعیت را دوباره به انجام‌نشده برگرداند
     toggle_2 = client.patch(f"/api/tasks/{task_id}/toggle")
     assert toggle_2.status_code == 200
     assert toggle_2.json()["status"] == "انجام‌نشده"
 
 
 def test_api_toggle_nonexistent_and_invalid_id():
-    """TC-11: تست تغییر وضعیت برای وظیفه ناموجود (404) و شناسه نامعتبر (422)"""
+    """آزمون تغییر وضعیت برای شناسه ناموجود و شماره شناسه غیرمثبت"""
     assert client.patch("/api/tasks/9999/toggle").status_code == 404
     assert client.patch("/api/tasks/0/toggle").status_code == 422
 
 
 def test_api_delete_task_and_nonexistent_errors():
-    """TC-12: تست حذف موفق وظیفه و خطای 404 برای حذف مجدد یا شناسه ناموجود"""
+    """آزمون حذف موفق وظیفه و بررسی خطای حذف مجدد یا ناموجود"""
     create_res = client.post("/api/tasks", json={"title": "وظیفه موقت برای حذف"})
     task_id = create_res.json()["id"]
 
+    # حذف موفق با کد دویست و خالی شدن فهرست وظایف
     del_res = client.delete(f"/api/tasks/{task_id}")
     assert del_res.status_code == 200
     assert del_res.json()["id"] == task_id
     assert len(client.get("/api/tasks").json()) == 0
 
+    # تلاش دوباره برای حذف همان وظیفه یا شناسه ناموجود باید خطای ۴۰۴ بدهد
     assert client.delete(f"/api/tasks/{task_id}").status_code == 404
     assert client.delete("/api/tasks/9999").status_code == 404
     assert client.delete("/api/tasks/0").status_code == 422
 
 
-# ۵.۳. آزمون ماندگاری داده‌ها بین نشست‌های مجزای پایگاه‌داده {#e67e22, 23}
 def test_database_persistence_across_sessions():
-    """TC-13: تست ماندگاری تغییرات ایجاد، ویرایش، تغییر وضعیت و حذف بین نشست‌های مجزا"""
+    """آزمون ماندگاری تغییرات ایجاد، ویرایش، تغییر وضعیت و حذف پس از بستن ارتباط"""
+    # باز کردن نشست اول و انجام کامل چرخه ایجاد، ویرایش، تغییر وضعیت و حذف
     session1 = TestingSessionLocal()
     repo1 = SQLiteTaskRepository(session1)
     service1 = TaskService(repo1)
@@ -326,46 +357,50 @@ def test_database_persistence_across_sessions():
     service1.update_task(t1.id, "وظیفه پایدار ۱ - ویرایش‌شده", "توضیح نهایی")
     service1.toggle_task_status(t1.id)
     service1.delete_task(t2.id)
+    # بستن کامل نشست اول برای شبیه‌سازی خاموش شدن برنامه
     session1.close()
 
+    # باز کردن یک نشست تازه و خواندن اطلاعات باقی‌مانده از پایگاه‌داده
     session2 = TestingSessionLocal()
     repo2 = SQLiteTaskRepository(session2)
     service2 = TaskService(repo2)
     persisted_tasks = service2.list_tasks()
     session2.close()
 
+    # اطمینان از باقی ماندن دقیقاً همان یک وظیفه همراه با آخرین تغییراتش
     assert len(persisted_tasks) == 1
     assert persisted_tasks[0].title == "وظیفه پایدار ۱ - ویرایش‌شده"
     assert persisted_tasks[0].description == "توضیح نهایی"
     assert persisted_tasks[0].status == "انجام‌شده"
 # ==========================================
 
-# ۶. آزمون‌های رگرسیون و امنیتی مربوط به خطاهای کشف‌شده در فاز دوم {#e74c3c, 59}
+# ۶. آزمون‌های امنیتی و رگرسیون برای خطاهای برطرف‌شده در فاز دوم {#e74c3c, 61}
 # ==========================================
-# ۶.۱. آزمون رگرسیون امنیت DOM XSS و هدرهای HTTP (DEF-01) {#3498db, 20}
 def test_frontend_xss_safety_and_security_headers():
-    """TC-14 (رگرسیون DEF-01): اطمینان از عدم استفاده از innerHTML ناامن برای عنوان در JS و وجود هدرهای امنیتی"""
+    """آزمون اطمینان از امنیت کد اسکریپت فرانت‌اند در برابر تزریق کد مخرب و بررسی هدرهای امنیتی"""
+    # دریافت صفحه اول و بررسی وجود سه هدر امنیتی مهم در پاسخ سرور
     home_res = client.get("/")
     assert home_res.status_code == 200
     assert home_res.headers.get("X-Content-Type-Options") == "nosniff"
     assert home_res.headers.get("X-Frame-Options") == "DENY"
     assert home_res.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
 
+    # خواندن فایل اسکریپت صفحه و بررسی اینکه هیچ متن ناامنی درون کد صفحه تزریق نشود
     js_res = client.get("/static/js/app.js")
     assert js_res.status_code == 200
-    # اطمینان از اینکه هیچ انتساب غیرتهی به innerHTML در کل کد فرانت‌اند وجود ندارد
     inner_html_assignments = re.findall(r"\.innerHTML\s*=\s*([^\r\n;]+)", js_res.text)
     assert all(val.strip() in ("''", '""') for val in inner_html_assignments), inner_html_assignments
 
+    # ثبت یک متن حاوی تگ مخرب و اطمینان از ذخیره شدن آن صرفاً به صورت متن ساده
     xss_payload = "<img src=x onerror=alert(1)>"
     res = client.post("/api/tasks", json={"title": xss_payload})
     assert res.status_code == 201
     assert res.json()["title"] == xss_payload
 
 
-# ۶.۲. آزمون‌های رگرسیون ترتیب قطعی و Rollback مخزن (DEF-03) {#9b59b6, 35}
 def test_deterministic_tiebreaker_sort_order_for_same_timestamp():
-    """TC-15 (رگرسیون DEF-03): حفظ ترتیب نزولی شناسه هنگام برابری دقیق زمان ایجاد (timestamp)"""
+    """آزمون حفظ ترتیب قطعی نزولی برای وظایفی که هم‌زمان ثبت می‌شوند"""
+    # ایجاد دو وظیفه با تاریخ دقیقاً یکسان و بررسی قرار گرفتن دومی پیش از اولی
     fixed_time = datetime(2026, 12, 9, 12, 0, 0)
     session = TestingSessionLocal()
     repo = SQLiteTaskRepository(session)
@@ -378,12 +413,13 @@ def test_deterministic_tiebreaker_sort_order_for_same_timestamp():
 
 
 def test_sqlite_repository_rollback_on_commit_error():
-    """TC-16 (رگرسیون DEF-03): بازگردانی تراکنش (Rollback) هنگام بروز خطای SQLAlchemy در پایگاه داده"""
+    """آزمون بازگرداندن تراکنش در هنگام بروز خطای پایگاه‌داده برای سالم ماندن نشست"""
     session = TestingSessionLocal()
     repo = SQLiteTaskRepository(session)
     rollback_called = False
     original_rollback = session.rollback
 
+    # شبیه‌سازی خطا هنگام ثبت نهایی در پایگاه‌داده و رصد فراخوانی تابع بازگردانی تراکنش
     def spy_rollback():
         nonlocal rollback_called
         rollback_called = True

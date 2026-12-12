@@ -1,10 +1,10 @@
-/* ۰. تعریف متغیرهای پالت رنگی و سایه‌های سه‌بعدی (Design Tokens) {#2ecc71, 68} */
+/* ۰. تعریف متغیرهای رنگ‌بندی، کنتراست، سایه‌های سه‌بعدی و فونت صفحه {#2ecc71, 73} */
 /* ========================================== */
 :root {
-    /* ۰.۱. پالت رنگ اصلی و کنتراست سطوح رابط کاربری {#3498db, 40} */
+    /* اعلام پشتیبانی از تم تیره به مرورگر برای هماهنگی اجزای پیش‌فرض */
     color-scheme: dark;
 
-    /* پالت رنگی اختصاصی انتخابی: ترکیب سرمه‌ای کهکشانی، فیروزه‌ای و کهربایی */
+    /* پالت رنگی شش‌گانه اختصاصی پروژه: سرمه‌ای کهکشانی، فیروزه‌ای و کهربایی */
     --c-midnight: #0B132B;
     --c-oxford: #1C2541;
     --c-steel: #3A506B;
@@ -12,23 +12,25 @@
     --c-cream: #F4D6B0;
     --c-amber: #D97706;
 
-    /* متغیرهای سطح و کنتراست بالا: تضمین خوانایی کامل متون فارسی روی زمینه تیره */
+    /* رنگ‌های پس‌زمینه صفحه، کارت‌ها و کادرهای تایپ متن */
     --bg-page: var(--c-midnight);
     --bg-card: var(--c-oxford);
     --bg-elevated: #233052;
     --bg-input: rgba(11, 19, 43, 0.65);
 
+    /* رنگ‌های متون با کنتراست بالا برای خوانایی کامل روی پس‌زمینه تیره */
     --text-primary: #F8FAFC;
     --text-heading: var(--c-cream);
     --text-secondary: #CBD5E1;
     --text-muted: #94A3B8;
 
+    /* رنگ‌های اصلی دکمه‌ها و اجزای تاکیدی صفحه */
     --primary: var(--c-amber);
     --primary-hover: #E88813;
     --accent-cyan: var(--c-cyan);
     --accent-cream: var(--c-cream);
 
-    /* رنگ‌های معنایی وضعیت اعتبارسنجی: تفکیک واضح موفقیت و خطا */
+    /* رنگ‌های سبز موفقیت و قرمز خطا برای بازخورد روشن به کاربر */
     --success: #34D399;
     --success-bg: rgba(16, 185, 129, 0.16);
     --success-border: rgba(52, 211, 153, 0.55);
@@ -38,12 +40,12 @@
     --danger-bg: rgba(239, 68, 68, 0.16);
     --danger-border: rgba(248, 113, 113, 0.65);
 
+    /* رنگ حاشیه کادرها در حالت عادی و هنگام انتخاب شدن */
     --border-subtle: rgba(91, 192, 222, 0.24);
     --border-card: rgba(91, 192, 222, 0.32);
     --border-focus: var(--c-cyan);
 
-    /* ۰.۲. متغیرهای سایه‌زنی سه‌بعدی Specular و تایپوگرافی {#f1c40f, 23} */
-    /* ایجاد عمق بصری در کارت‌ها: ترکیب سایه داخلی روشن در لبه بالا و سایه بیرونی */
+    /* سایه‌های سه‌بعدی با نور لبه بالایی و عمق پایینی برای کارت‌های اصلی */
     --specular-card:
         inset 0 1px 1px 0 rgba(255, 255, 255, 0.22),
         inset 0 2px 4px 0 rgba(91, 192, 222, 0.08),
@@ -51,16 +53,19 @@
         0 14px 28px -6px rgba(4, 8, 20, 0.65),
         0 4px 10px -2px rgba(4, 8, 20, 0.45);
 
+    /* سایه‌های سه‌بعدی سبک‌تر برای کارت‌های هر وظیفه */
     --specular-item:
         inset 0 1px 1px 0 rgba(255, 255, 255, 0.2),
         inset 0 -1px 2px 0 rgba(0, 0, 0, 0.3),
         0 6px 14px -3px rgba(6, 11, 26, 0.5);
 
+    /* سایه برجسته برای دکمه اصلی ثبت */
     --specular-button:
         inset 0 1px 1px 0 rgba(255, 240, 215, 0.45),
         inset 0 -2px 3px 0 rgba(0, 0, 0, 0.28),
         0 6px 16px -2px rgba(217, 119, 6, 0.45);
 
+    /* شعاع گردی گوشه‌ها و فونت اصلی فارسی صفحه */
     --radius-lg: 20px;
     --radius-md: 14px;
     --radius-sm: 10px;
@@ -68,15 +73,16 @@
 }
 /* ========================================== */
 
-/* ۱. ریست استایل‌های پایه، کلاس دسترس‌پذیری و چیدمان کلی صفحه (Base & Layout) {#3498db, 52} */
+/* ۱. تنظیمات پایه کل صفحه، دسترس‌پذیری صفحه‌خوان و چیدمان کلی {#3498db, 56} */
 /* ========================================== */
+/* حذف فاصله‌های پیش‌فرض مرورگر از تمام عناصر و یکسان‌سازی محاسبه ابعاد */
 * {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
 }
 
-/* مخفی‌سازی بصری متن‌های راهنمای صفحه‌خوان‌ها بدون حذف از درخت دسترس‌پذیری */
+/* مخفی کردن بصری متن‌های کمکی به شکلی که فقط برای نرم‌افزارهای نابینایان خوانده شوند */
 .visually-hidden:where(:not(:focus-within, :active)) {
     position: absolute !important;
     clip-path: inset(50%) !important;
@@ -89,10 +95,11 @@
     white-space: nowrap !important;
 }
 
+/* تنظیم فونت، هاله‌های نوری پس‌زمینه و راست‌چین کردن کل بدنه صفحه */
 body {
     font-family: var(--font-family);
     background-color: var(--bg-page);
-    /* نورپردازی محیطی دوگانه: ایجاد هاله‌های ملایم کهربایی و فیروزه‌ای در پس‌زمینه */
+    /* ترکیب سه هاله نوری ملایم کهربایی، فیروزه‌ای و آبی فولادی در پس‌زمینه */
     background-image:
         radial-gradient(circle at 8% 22%, rgba(217, 119, 6, 0.16) 0%, transparent 42%),
         radial-gradient(circle at 92% 18%, rgba(91, 192, 222, 0.18) 0%, transparent 45%),
@@ -107,6 +114,7 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
+/* محدود کردن عرض محتوا به نهصد پیکسل و وسط‌چین کردن آن */
 .page-container {
     max-width: 900px;
     margin: 0 auto;
@@ -115,6 +123,7 @@ body {
     gap: 2rem;
 }
 
+/* چیدمان ستونی بخش‌های اصلی فرم و لیست وظایف */
 .main-layout {
     display: flex;
     flex-direction: column;
@@ -122,8 +131,9 @@ body {
 }
 /* ========================================== */
 
-/* ۲. استایل هدر برنامه، نشان اسپرینت و وضعیت اتصال (Header) {#9b59b6, 52} */
+/* ۲. طراحی ظاهری نوار بالای صفحه، نشانگر مرحله و وضعیت پایگاه‌داده {#9b59b6, 56} */
 /* ========================================== */
+/* نوار بالایی با طیف سرمه‌ای و حاشیه سه‌بعدی */
 .app-header {
     display: flex;
     justify-content: space-between;
@@ -143,6 +153,7 @@ body {
     gap: 0.4rem;
 }
 
+/* نشان کپسولی کوچک بالای عنوان اصلی */
 .badge {
     display: inline-block;
     align-self: flex-start;
@@ -156,6 +167,7 @@ body {
     border-radius: 9999px;
 }
 
+/* تیتر درشت برنامه با سایه نرم زیر حروف */
 .app-title {
     font-size: 1.75rem;
     font-weight: 800;
@@ -164,6 +176,7 @@ body {
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
 }
 
+/* نشانگر فیروزه‌ای وضعیت اتصال پایگاه‌داده در سمت چپ هدر */
 .status-indicator {
     background: rgba(91, 192, 222, 0.16);
     color: #A5F3FC;
@@ -176,9 +189,9 @@ body {
 }
 /* ========================================== */
 
-/* ۳. استایل کارت‌های اصلی، فرم و قوانین اعتبارسنجی (Cards & Forms) {#e67e22, 142} */
+/* ۳. طراحی کارت‌های فرم، کادرهای تایپ، شمارنده و پیام‌های خطا {#e67e22, 153} */
 /* ========================================== */
-    /* ۳.۱. بدنه کارت‌های اصلی و سرستون فرم {#3498db, 29} */
+/* ظاهر کلی کارت‌های بزرگ صفحه (فرم ثبت و کارت فهرست) */
 .card {
     background: linear-gradient(180deg, #212C4D 0%, var(--c-oxford) 100%);
     border-radius: var(--radius-lg);
@@ -188,6 +201,7 @@ body {
     transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
+/* ردیف عنوان و آیکون بالای هر کارت */
 .card-header {
     display: flex;
     align-items: center;
@@ -208,7 +222,7 @@ body {
     color: var(--c-cream);
 }
 
-    /* ۳.۲. چیدمان فیلدهای ورودی، برچسب‌ها و فوکوس {#9b59b6, 46} */
+/* گروه نگه‌دارنده برچسب، کادر تایپ، راهنما و پیام خطا */
 .form-group {
     margin-bottom: 1.35rem;
     display: flex;
@@ -222,11 +236,13 @@ body {
     color: var(--text-primary);
 }
 
+/* ستاره کهربایی کنار فیلدهای اجباری */
 .required-star {
     color: var(--c-amber);
     font-weight: 800;
 }
 
+/* استایل مشترک کادر عنوان و کادر چندخطی توضیحات */
 .form-input, .form-textarea {
     width: 100%;
     padding: 0.85rem 1.1rem;
@@ -247,6 +263,7 @@ body {
     color: var(--text-muted);
 }
 
+/* روشن شدن حاشیه فیروزه‌ای هنگام کلیک یا تایپ درون کادر */
 .form-input:focus, .form-textarea:focus {
     border-color: var(--c-cyan);
     background-color: rgba(11, 19, 43, 0.88);
@@ -255,18 +272,19 @@ body {
         0 0 0 3px rgba(91, 192, 222, 0.25);
 }
 
-    /* ۳.۳. استایل قوانین اعتبارسنجی تعاملی و شمارنده کاراکتر {#e74c3c, 62} */
-/* جلوگیری از نمایش خطای زودهنگام: اعمال استایل خطا فقط پس از تعامل کاربر برای ورودی و توضیحات */
+/* قرمز شدن حاشیه و پس‌زمینه کادر فقط بعد از تعامل کاربر با مقدار نامعتبر */
 :is(.form-input:user-invalid, .form-input.user-invalid-fallback, .form-textarea:user-invalid, .form-textarea.user-invalid-fallback) {
     border-color: var(--danger-border);
     background-color: var(--danger-bg);
 }
 
+/* سبز شدن حاشیه کادر وقتی مقدار معتبر وارد شده باشد */
 .form-input:user-valid:not(:placeholder-shown),
 .form-textarea:user-valid:not(:placeholder-shown) {
     border-color: var(--success-border);
 }
 
+/* قرار گرفتن عنوان فیلد در سمت راست و شمارنده حروف در سمت چپ */
 .label-row {
     display: flex;
     justify-content: space-between;
@@ -274,6 +292,7 @@ body {
     gap: 0.75rem;
 }
 
+/* نشانگر شمارنده زنده تعداد کاراکترها */
 .char-counter {
     font-size: 0.8rem;
     font-weight: 600;
@@ -284,17 +303,20 @@ body {
     border: 1px solid rgba(91, 192, 222, 0.25);
 }
 
+/* تغییر رنگ شمارنده به کهربایی هنگام نزدیک شدن به سقف مجاز */
 .char-counter.limit-warning {
     color: var(--c-amber);
     border-color: rgba(217, 119, 6, 0.55);
 }
 
+/* تغییر رنگ شمارنده به قرمز هنگام عبور از سقف مجاز */
 .char-counter.limit-error {
     color: var(--danger);
     border-color: var(--danger-border);
     background: var(--danger-bg);
 }
 
+/* باکس پیام خطای زیر فیلد که در حالت عادی پنهان است */
 .error-msg {
     display: none;
     color: var(--danger);
@@ -309,20 +331,22 @@ body {
     border-radius: var(--radius-sm);
 }
 
+/* آشکار شدن پیام خطا به محض نامعتبر شدن فیلد پس از تعامل کاربر */
 :is(.form-input:user-invalid, .form-input.user-invalid-fallback, .form-textarea:user-invalid, .form-textarea.user-invalid-fallback) + .error-msg,
 .form-group:has(:is(.form-input:user-invalid, .form-input.user-invalid-fallback, .form-textarea:user-invalid, .form-textarea.user-invalid-fallback)) .error-msg {
     display: flex;
 }
 
+/* متن راهنمای زیرعنوان بالای هر کادر */
 .hint-text {
     font-size: 0.84rem;
     color: var(--text-secondary);
 }
 /* ========================================== */
 
-/* ۴. استایل دکمه‌ها، بنرهای اعلان و وضعیت‌های خالی/لودینگ {#1abc9c, 117} */
+/* ۴. طراحی دکمه‌ها، نوارهای اعلان نتیجه و وضعیت‌های خالی یا انتظار {#1abc9c, 126} */
 /* ========================================== */
-    /* ۴.۱. استایل دکمه اصلی ثبت و نشان تعداد وظایف {#f1c40f, 66} */
+/* استایل پایه تمام دکمه‌ها با حداقل ارتفاع مناسب برای لمس راحت */
 .btn {
     display: inline-flex;
     align-items: center;
@@ -339,11 +363,13 @@ body {
     min-block-size: 40px;
 }
 
+/* نمایش خط دور واضح هنگام جابه‌جایی با کلید تب صفحه کلید */
 .btn:focus-visible, .btn-action:focus-visible {
     outline: 2px solid var(--c-cyan);
     outline-offset: 2px;
 }
 
+/* دکمه اصلی ثبت وظیفه با رنگ کهربایی گرم و سایه برجسته */
 .btn-primary {
     background: linear-gradient(180deg, #EA8612 0%, var(--c-amber) 100%);
     color: #FFFFFF;
@@ -351,6 +377,7 @@ body {
     box-shadow: var(--specular-button);
 }
 
+/* جابه‌جایی ملایم دکمه به بالا هنگام حرکت ماوس روی آن */
 .btn-primary:hover:not(:disabled) {
     background: linear-gradient(180deg, #F59E0B 0%, #D97706 100%);
     transform: translateY(-2px);
@@ -363,6 +390,7 @@ body {
     transform: translateY(0);
 }
 
+/* کمرنگ شدن دکمه در زمان غیرفعال بودن یا ارسال درخواست */
 .btn:disabled, .btn-action:disabled {
     opacity: 0.6;
     cursor: not-allowed;
@@ -378,6 +406,7 @@ body {
     gap: 0.75rem;
 }
 
+/* نشانگر کپسولی نمایش تعداد کل وظایف در گوشه لیست */
 .count-badge {
     background: rgba(91, 192, 222, 0.18);
     color: var(--c-cyan);
@@ -389,7 +418,7 @@ body {
     border-radius: 9999px;
 }
 
-    /* ۴.۲. بنرهای اعلان، وضعیت خالی و حالت مخفی {#9b59b6, 47} */
+/* نوار اعلان پیام بالای لیست وظایف */
 .alert-banner {
     display: none;
     padding: 0.9rem 1.25rem;
@@ -400,6 +429,7 @@ body {
     box-shadow: var(--specular-item);
 }
 
+/* رنگ سبز نوار اعلان هنگام انجام موفق عملیات */
 .alert-banner.success {
     display: flex;
     background-color: var(--success-bg);
@@ -407,6 +437,7 @@ body {
     border: 1px solid var(--success-border);
 }
 
+/* رنگ قرمز نوار اعلان هنگام بروز خطا */
 .alert-banner.error {
     display: flex;
     background-color: var(--danger-bg);
@@ -414,6 +445,7 @@ body {
     border: 1px solid var(--danger-border);
 }
 
+/* کادر وسط‌چین نمایش پیام لیست خالی یا در حال بارگذاری */
 .state-container {
     text-align: center;
     padding: 3rem 1.5rem;
@@ -434,20 +466,22 @@ body {
     margin-bottom: 0.4rem;
 }
 
+/* کلاس عمومی برای پنهان کردن کامل بخش‌های موقت صفحه */
 .hidden {
     display: none !important;
 }
 /* ========================================== */
 
-/* ۵. استایل کارت‌های فهرست وظایف، دکمه‌های عملیاتی اسپرینت دوم و ویرایش درجا {#f1c40f, 261} */
+/* ۵. طراحی کارت هر وظیفه، دکمه‌های عملیات، ویرایش درجا و انیمیشن‌ها {#f1c40f, 278} */
 /* ========================================== */
-    /* ۵.۱. چیدمان کارت هر وظیفه، حالت انجام‌شده و هدر کارت {#3498db, 100} */
+/* ستون نگه‌دارنده کارت‌های وظایف با فاصله یکنواخت بین آن‌ها */
 .tasks-container {
     display: flex;
     flex-direction: column;
     gap: 1.1rem;
 }
 
+/* کارت هر وظیفه با خط رنگی عمودی در سمت راست */
 .task-item {
     background: linear-gradient(145deg, #3A506B 0%, #2B3D54 100%);
     border: 1px solid rgba(91, 192, 222, 0.35);
@@ -461,22 +495,24 @@ body {
     transition: all 0.22s ease;
 }
 
-/* ایجاد تنوع رنگی چرخشی در لیست وظایف: تغییر رنگ نوار کناری کارت‌های زوج به فیروزه‌ای */
+/* یکی‌درمیان کردن رنگ نوار سمت راست کارت‌ها بین کهربایی و فیروزه‌ای */
 .task-item:nth-child(even) {
     border-right-color: var(--c-cyan);
 }
 
-/* استایل اختصاصی وظایف انجام‌شده در اسپرینت دوم: نوار سبز زمردی و خط‌خوردگی عنوان */
+/* ظاهر اختصاصی وظایفی که انجام شده‌اند: نوار سبز زمردی و زمینه کمی تیره‌تر */
 .task-item.completed {
     border-right-color: var(--success);
     background: linear-gradient(145deg, rgba(43, 61, 84, 0.92) 0%, rgba(28, 37, 65, 0.95) 100%);
 }
 
+/* کشیدن خط روی عنوان وظیفه پس از زدن دکمه انجام شد */
 .task-item.completed .task-item-title {
     text-decoration: line-through;
     color: var(--text-secondary);
 }
 
+/* بالا آمدن جزئی کارت و روشن‌تر شدن حاشیه هنگام قرار گرفتن ماوس روی آن */
 .task-item:hover {
     transform: translateY(-2px);
     border-color: rgba(244, 214, 176, 0.5);
@@ -485,6 +521,7 @@ body {
         0 10px 22px -4px rgba(5, 10, 24, 0.65);
 }
 
+/* ردیف بالای کارت شامل شماره، عنوان و نشان وضعیت */
 .task-item-header {
     display: flex;
     justify-content: space-between;
@@ -499,6 +536,7 @@ body {
     flex-wrap: wrap;
 }
 
+/* نشان کوچک شماره یکتای وظیفه کنار عنوان */
 .task-id {
     font-size: 0.85rem;
     font-weight: 800;
@@ -516,6 +554,7 @@ body {
     word-break: break-word;
 }
 
+/* نشان وضعیت وظیفه در گوشه چپ بالای کارت */
 .task-status-badge {
     background-color: rgba(244, 214, 176, 0.16);
     color: var(--c-cream);
@@ -528,12 +567,14 @@ body {
     white-space: nowrap;
 }
 
+/* سبز شدن رنگ نشان وضعیت در حالت انجام‌شده */
 .task-status-badge.status-done {
     background-color: var(--success-bg);
     color: #6EE7B7;
     border-color: var(--success-border);
 }
 
+/* متن توضیحات کارت با حفظ شکست خطوط تایپ‌شده توسط کاربر */
 .task-item-desc {
     font-size: 0.96rem;
     color: #E2E8F0;
@@ -542,7 +583,7 @@ body {
     word-break: break-word;
 }
 
-    /* ۵.۲. نوار پایین کارت، دکمه‌های عملیاتی اسپرینت دوم و تایید حذف {#e67e22, 104} */
+/* نوار پایین کارت شامل تاریخ ثبت در سمت راست و دکمه‌های عمل در سمت چپ */
 .task-item-footer {
     display: flex;
     justify-content: space-between;
@@ -562,6 +603,7 @@ body {
     opacity: 0.9;
 }
 
+/* ردیف دکمه‌های انجام شد، ویرایش و حذف در پایین هر کارت */
 .task-actions {
     display: flex;
     align-items: center;
@@ -569,6 +611,7 @@ body {
     gap: 0.5rem;
 }
 
+/* استایل پایه دکمه‌های کوچک عملیاتی داخل کارت */
 .btn-action {
     display: inline-flex;
     align-items: center;
@@ -594,12 +637,14 @@ body {
     border-color: var(--c-cyan);
 }
 
+/* رنگ سبز دکمه تغییر وضعیت وقتی وظیفه در حالت انجام‌شده قرار دارد */
 .btn-toggle[aria-pressed="true"] {
     background: rgba(16, 185, 129, 0.2);
     border-color: var(--success-border);
     color: #6EE7B7;
 }
 
+/* استایل کرم و کهربایی دکمه ویرایش */
 .btn-edit {
     border-color: rgba(244, 214, 176, 0.4);
     color: var(--c-cream);
@@ -610,6 +655,7 @@ body {
     background: rgba(217, 119, 6, 0.18);
 }
 
+/* استایل قرمز ملایم دکمه حذف */
 .btn-delete {
     border-color: rgba(248, 113, 113, 0.45);
     color: var(--danger);
@@ -620,6 +666,7 @@ body {
     border-color: var(--danger-strong);
 }
 
+/* کادر تایید سریع حذف داخل فوتر کارت برای جلوگیری از حذف تصادفی */
 .delete-confirm-group {
     display: inline-flex;
     align-items: center;
@@ -636,6 +683,7 @@ body {
     font-weight: 700;
 }
 
+/* دکمه قرمز پررنگ تایید نهایی حذف */
 .btn-confirm-danger {
     background: #DC2626;
     color: #FFFFFF;
@@ -647,8 +695,7 @@ body {
     border-color: #FCA5A5;
 }
 
-    /* ۵.۳. فرم ویرایش درجا (Inline Edit)، لودینگ و دسترس‌پذیری کنتراست بالا {#1abc9c, 52} */
-/* استایل فرم ویرایش درجا (Inline Edit) در داخل کارت وظیفه */
+/* ظاهر کادر فرم ویرایش درجا که جایگزین محتوای کارت می‌شود */
 .inline-edit-form {
     display: flex;
     flex-direction: column;
@@ -666,6 +713,7 @@ body {
     justify-content: flex-end;
 }
 
+/* چرخانک کوچک انتظار درون دکمه ثبت هنگام ارتباط با سرور */
 .spinner {
     display: none;
     width: 18px;
@@ -680,6 +728,7 @@ body {
     display: inline-block;
 }
 
+/* چرخانک بزرگ‌تر هنگام بارگذاری اولیه فهرست وظایف */
 .loader-spinner {
     width: 36px;
     height: 36px;
@@ -690,11 +739,12 @@ body {
     margin: 0 auto 1rem auto;
 }
 
+/* حرکت چرخشی پیوسته برای چرخانک‌های انتظار */
 @keyframes spin {
     to { transform: rotate(360deg); }
 }
 
-/* پشتیبانی از حالت کنتراست بالا در سیستم‌عامل: حفظ مرز عناصر در حالت حذف سایه‌ها */
+/* حفظ مرز تمام کارت‌ها و دکمه‌ها در حالت کنتراست بالای سیستم‌عامل */
 @media (forced-colors: active) {
     .card, .task-item, .form-input, .form-textarea, .btn, .btn-action, .badge, .task-status-badge {
         border: 1px solid CanvasText;

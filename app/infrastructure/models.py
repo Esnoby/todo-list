@@ -1,29 +1,35 @@
-# ۰. فراخوانی انواع ستون‌های SQLAlchemy، کلاس پایه و ثابت‌های طول {#2ecc71, 6}
+# ۰. فراخوانی ستون‌های پایگاه‌داده، کلاس پایه و سقف طول حروف {#2ecc71, 9}
 # ==========================================
+# ابزارهای ثبت زمان و منطقه زمانی استاندارد
 from datetime import datetime, timezone
+# تعریف انواع ستون‌های عددی، متنی و زمانی در جدول پایگاه‌داده
 from sqlalchemy import Column, Integer, String, DateTime
+# استفاده از ثابت‌های طول تعریف‌شده در لایه هسته برنامه برای یکپارچگی
 from app.domain.entities import TITLE_MAX_LENGTH, DESCRIPTION_MAX_LENGTH
 from app.infrastructure.database import Base
 # ==========================================
 
-# ۱. تعریف مدل جدول وظایف در لایه زیرساخت (ORM Model) {#e67e22, 20}
+# ۱. تعریف ساختار جدول وظایف در پایگاه‌داده {#e67e22, 23}
 # ==========================================
 class TaskModel(Base):
     """
-    مدل جدول وظایف در پایگاه داده (SQLAlchemy ORM Model)
-    مربوط به لایه زیرساخت (Infrastructure Layer)
+    توصیف ستون‌های جدول وظایف که داده‌ها درون آن روی دیسک ذخیره می‌شوند
     """
+    # نام جدول داخل فایل پایگاه‌داده محلی
     __tablename__ = "tasks"
 
-    # افزایش سرعت جستجو و یکتاسازی رکوردها: تعریف کلید اصلی خودافزا همراه با ایندکس
+    # ستون شماره یکتای وظیفه که با هر ثبت خودکار یک عدد بالا می‌رود
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    # جلوگیری از درج عنوان تهی و اعمال سقف طول در سطح دیتابیس
+    # ستون عنوان با محدودیت طول و اجبار به داشتن مقدار غیرخالی
     title = Column(String(TITLE_MAX_LENGTH), nullable=False, index=True)
+    # ستون توضیحات اختیاری که می‌تواند خالی باشد
     description = Column(String(DESCRIPTION_MAX_LENGTH), nullable=True)
+    # ستون وضعیت انجام کار با مقدار اولیه انجام‌نشده
     status = Column(String(50), nullable=False, default="انجام‌نشده")
+    # ستون تاریخ و ساعت ایجاد رکورد بر مبنای ساعت جهانی استاندارد
     created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
 
     def __repr__(self) -> str:
-        # تسهیل دیباگ و لاگ‌گیری: نمایش خلاصه مشخصات رکورد به صورت رشته خوانا
+        # نمایش خلاصه و خوانای اطلاعات ردیف هنگام بررسی و خطایابی برنامه
         return f"<TaskModel(id={self.id}, title='{self.title}', status='{self.status}')>"
 # ==========================================

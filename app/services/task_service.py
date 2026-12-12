@@ -1,83 +1,74 @@
-# ۰. فراخوانی موجودیت دامنه، خطاها و اینترفیس‌های انتزاعی {#2ecc71, 5}
+# ۰. فراخوانی موجودیت وظیفه، خطای عدم وجود و قراردادهای لایه {#2ecc71, 8}
 # ==========================================
+# ابزار تعریف نوع فهرست و مقادیر اختیاری
 from typing import List, Optional
+# فراخوانی مدل وظیفه و خطای پیدا نشدن وظیفه از هسته برنامه
 from app.domain.entities import TaskEntity, TaskNotFoundError
+# فراخوانی قراردادهای مخزن داده و سرویس منطق برنامه
 from app.domain.interfaces import ITaskRepository, ITaskService
 # ==========================================
 
-# ۱. پیاده‌سازی لایه سرویس و قوانین تجاری مدیریت وظایف {#1abc9c, 76}
+# ۱. پیاده‌سازی لایه منطق تجاری و هماهنگی عملیات‌های وظایف {#1abc9c, 64}
 # ==========================================
 class TaskService(ITaskService):
     """
-    لایه سرویس بیزینس (Business Logic Service)
-    این کلاس مسئول هماهنگی و منطق کار با وظایف است و صرفاً به اینترفیس انتزاعی ITaskRepository وابسته است (DIP).
+    لایه میانی منطق برنامه که قوانین را اعمال کرده و دستورات را به مخزن داده تحویل می‌دهد
     """
 
-    # ۱.۱. تزریق وابستگی مخزن، ایجاد و مشاهده فهرست وظایف {#3498db, 26}
     def __init__(self, repository: ITaskRepository):
-        # رعایت اصل وارونگی وابستگی (DIP): دریافت مخزن از طریق اینترفیس انتزاعی
+        # دریافت مخزن داده از طریق قرارداد انتزاعی بدون وابستگی به نوع پایگاه‌داده
         self._repository = repository
 
     def create_task(self, title: str, description: Optional[str] = None) -> TaskEntity:
-        """
-        ایجاد و اعتبارسنجی وظیفه جدید مطابق نیازمندی‌های اسپرینت اول:
-        - وضعیت اولیه تمام وظایف الزاماً «انجام‌نشده» است.
-        - عنوان باید غیرخالی و معتبر باشد.
-        """
-        # اعمال قوانین دامنه پیش از ذخیره‌سازی: ساخت موجودیت با وضعیت پیش‌فرض «انجام‌نشده»
+        """ساخت یک وظیفه جدید با وضعیت پیش‌فرض انجام‌نشده و ذخیره آن"""
+        # ساخت شیء وظیفه که به صورت خودکار قوانین طول و فاصله عنوان را بررسی می‌کند
         task_entity = TaskEntity(
             id=None,
             title=title,
             description=description,
             status="انجام‌نشده"
         )
+        # تحویل شیء معتبر به مخزن برای ذخیره دائمی در پایگاه‌داده
         return self._repository.create(task_entity)
 
     def list_tasks(self) -> List[TaskEntity]:
-        """
-        بازیابی فهرست تمام وظایف ثبت‌شده در سیستم
-        """
-        # تفویض واکشی اطلاعات به لایه مخزن: حفظ جدایی منطق تجاری از کوئری‌های دیتابیس
+        """دریافت فهرست تمام وظایف ثبت‌شده از مخزن داده"""
         return self._repository.get_all()
 
-    # ۱.۲. ویرایش جزئیات و تغییر چرخشی وضعیت وظیفه {#f1c40f, 31}
     def update_task(self, task_id: int, title: str, description: Optional[str] = None) -> TaskEntity:
-        """
-        ویرایش عنوان و توضیحات وظیفه ثبت‌شده همراه با اعتبارسنجی عنوان جدید و بررسی وجود وظیفه
-        """
-        # بررسی وجود وظیفه پیش از ویرایش: پرتاب خطای دامنه در صورت ناموجود بودن شناسه
+        """بررسی وجود وظیفه، اعتبارسنجی مقادیر جدید و ذخیره ویرایش"""
+        # جستجوی وظیفه در پایگاه‌داده با شماره یکتا
         existing_task = self._repository.get_by_id(task_id)
+        # اگر وظیفه‌ای با این شماره نبود خطای پیدا نشدن وظیفه پرتاب می‌شود
         if not existing_task:
             raise TaskNotFoundError(f"وظیفه‌ای با شناسه #{task_id} یافت نشد.")
 
-        # اعمال متد دامنه جهت اعتبارسنجی عنوان جدید و به‌روزرسانی مقادیر موجودیت
+        # اجرای متد ویرایش روی موجودیت که عنوان جدید و توضیحات را اعتبارسنجی می‌کند
         existing_task.update_details(title=title, description=description)
+        # ذخیره تغییرات جدید در پایگاه‌داده
         updated_task = self._repository.update(existing_task)
         if not updated_task:
             raise TaskNotFoundError(f"وظیفه‌ای با شناسه #{task_id} یافت نشد.")
         return updated_task
 
     def toggle_task_status(self, task_id: int) -> TaskEntity:
-        """
-        تغییر وضعیت وظیفه از «انجام‌نشده» به «انجام‌شده» و بالعکس
-        """
-        # بررسی وجود وظیفه پیش از تغییر وضعیت: جلوگیری از تغییر وضعیت رکورد ناموجود
+        """تغییر وضعیت انجام کار به حالت برعکس و ذخیره در پایگاه‌داده"""
+        # اطمینان از وجود داشتن وظیفه پیش از تغییر وضعیت آن
         existing_task = self._repository.get_by_id(task_id)
         if not existing_task:
             raise TaskNotFoundError(f"وظیفه‌ای با شناسه #{task_id} یافت نشد.")
 
+        # جابه‌جایی وضعیت بین انجام‌نشده و انجام‌شده
         existing_task.toggle_status()
+        # ثبت وضعیت جدید در پایگاه‌داده
         updated_task = self._repository.update(existing_task)
         if not updated_task:
             raise TaskNotFoundError(f"وظیفه‌ای با شناسه #{task_id} یافت نشد.")
         return updated_task
 
-    # ۱.۳. حذف وظیفه و مدیریت خطای عدم وجود شناسه {#e74c3c, 8}
     def delete_task(self, task_id: int) -> None:
-        """
-        حذف وظیفه ثبت‌شده از سیستم و مدیریت شرایط تلاش برای حذف وظیفه ناموجود
-        """
-        # بررسی نتیجه حذف از مخزن داده: پرتاب خطای دامنه در صورت عدم وجود وظیفه
+        """حذف وظیفه از سیستم یا اعلام خطا در صورت وجود نداشتن شناسه"""
+        # ارسال درخواست حذف به مخزن و بررسی نتیجه موفق یا ناموفق بودن آن
         deleted = self._repository.delete(task_id)
         if not deleted:
             raise TaskNotFoundError(f"وظیفه‌ای با شناسه #{task_id} یافت نشد.")

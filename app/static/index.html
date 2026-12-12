@@ -1,35 +1,44 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
-<!-- ۰. پیکربندی متاتگ‌ها، فونت فارسی و استایل‌های صفحه {#2ecc71, 11} -->
+<!-- ۰. تنظیمات اولیه صفحه، رمزگذاری حروف فارسی، فونت و فایل استایل {#2ecc71, 16} -->
 <!-- ========================================== -->
 <head>
+    <!-- تعیین پشتیبانی کامل از حروف فارسی در تمام مرورگرها -->
     <meta charset="UTF-8">
+    <!-- تنظیم نمایش متناسب صفحه در گوشی موبایل، تبلت و دسکتاپ -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- عنوانی که روی زبانه مرورگر نمایش داده می‌شود -->
     <title>مدیریت وظایف | فاز دوم</title>
+    <!-- آماده‌سازی سریع اتصال برای بارگذاری فونت فارسی وزیرمتن -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- متصل کردن فایل طراحی ظاهری و رنگ‌بندی صفحه -->
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <!-- ========================================== -->
 
 <body>
+    <!-- کادر مرکزی که تمام بخش‌های صفحه را در وسط و با عرض متعادل نگه می‌دارد -->
     <div class="page-container">
-        <!-- ۱. بخش هدر برنامه و نشانگر اتصال پایگاه‌داده {#3498db, 11} -->
+        <!-- ۱. نوار بالای برنامه شامل عنوان اصلی و وضعیت اتصال پایگاه‌داده {#3498db, 14} -->
         <!-- ========================================== -->
         <header class="app-header">
             <div class="header-content">
+                <!-- نشانگر مرحله فعلی پروژه -->
                 <div class="badge">فاز دوم • نسخه ارزیابی و اصلاح‌شده</div>
+                <!-- تیتر اصلی بالای صفحه -->
                 <h1 class="app-title">سامانه مدیریت وظایف</h1>
             </div>
             <div class="header-meta">
+                <!-- نشانگر وضعیت متصل بودن پایگاه‌داده محلی -->
                 <span class="status-indicator">پایگاه داده: SQLite متصل</span>
             </div>
         </header>
         <!-- ========================================== -->
 
         <main class="main-layout">
-            <!-- ۲. بخش فرم ایجاد وظیفه جدید و اعتبارسنجی دقیق طول و فاصله {#e67e22, 72} -->
+            <!-- ۲. بخش کارت فرم ایجاد وظیفه جدید و نمایش پیام خطای فیلدها {#e67e22, 80} -->
             <!-- ========================================== -->
             <section class="card form-card" aria-labelledby="form-heading">
                 <div class="card-header">
@@ -37,17 +46,20 @@
                     <h2 id="form-heading" class="card-title">ایجاد وظیفه جدید</h2>
                 </div>
                 
-                <!-- غیرفعال‌سازی پاپ‌آپ پیش‌فرض مرورگر: مدیریت یکپارچه خطاها و محدودیت طول -->
+                <!-- غیرفعال کردن پیام خطای پیش‌فرض مرورگر تا خطاهای زیبا و فارسی خودمان نمایش یابند -->
                 <form id="task-form" novalidate>
-                    <!-- ۲.۱. فیلد عنوان وظیفه همراه با شمارنده و خطای اعتبارسنجی {#9b59b6, 29} -->
+                    <!-- بخش اول فرم: کادر عنوان اجباری همراه با شمارنده زنده حروف -->
                     <div class="form-group">
                         <div class="label-row">
                             <label for="task-title" class="form-label">
                                 عنوان وظیفه <span class="required-star" aria-hidden="true">*</span>
                             </label>
+                            <!-- شمارنده زنده تعداد حروف تایپ‌شده در برابر سقف صد حرف -->
                             <span id="title-counter" class="char-counter" aria-live="off">۰ / ۱۰۰</span>
                         </div>
+                        <!-- متن راهنمای بالای کادر برای اطلاع از محدودیت حداقل سه و حداکثر صد حرف -->
                         <div id="title-hint" class="hint-text">عنوان وظیفه الزامی است (حداقل ۳ و حداکثر ۱۰۰ کاراکتر، بدون فاصله خالی).</div>
+                        <!-- کادر تایپ عنوان وظیفه با محدودیت حداقل سه و حداکثر صد کاراکتر -->
                         <input 
                             type="text" 
                             id="task-title" 
@@ -62,20 +74,23 @@
                             aria-describedby="title-hint"
                             data-error="title-error"
                         >
-                        <!-- تضمین دسترس‌پذیری خطا: استفاده از آیکون و متن همزمان به جای تکیه صرف بر رنگ -->
+                        <!-- کادر پیام خطای عنوان که فقط پس از تعامل نادرست کاربر نمایش داده می‌شود -->
                         <div id="title-error" class="error-msg">
                             <span class="error-icon" role="img" aria-label="خطا">⚠️</span>
                             <span id="title-error-text">لطفاً عنوان معتبر وارد کنید (حداقل ۳ و حداکثر ۱۰۰ کاراکتر).</span>
                         </div>
                     </div>
 
-                    <!-- ۲.۲. فیلد توضیحات اختیاری، شمارنده و دکمه ثبت فرم {#1abc9c, 31} -->
+                    <!-- بخش دوم فرم: کادر توضیحات اختیاری همراه با شمارنده زنده حروف -->
                     <div class="form-group">
                         <div class="label-row">
                             <label for="task-desc" class="form-label">توضیحات (اختیاری)</label>
+                            <!-- شمارنده زنده تعداد حروف توضیحات در برابر سقف پانصد حرف -->
                             <span id="desc-counter" class="char-counter" aria-live="off">۰ / ۵۰۰</span>
                         </div>
+                        <!-- متن راهنمای بالای کادر توضیحات برای جلوگیری از ثبت فاصله خالی -->
                         <div id="desc-hint" class="hint-text">توضیحات اختیاری است؛ حداکثر ۵۰۰ کاراکتر و نمی‌تواند صرفاً شامل فاصله (اسپیس) باشد.</div>
+                        <!-- کادر چندخطی توضیحات با سقف پانصد کاراکتر -->
                         <textarea 
                             id="task-desc" 
                             name="description" 
@@ -87,12 +102,14 @@
                             aria-describedby="desc-hint"
                             data-error="desc-error"
                         ></textarea>
+                        <!-- کادر پیام خطای توضیحات هنگام ارسال فاصله خالی یا بیش از پانصد حرف -->
                         <div id="desc-error" class="error-msg">
                             <span class="error-icon" role="img" aria-label="خطا">⚠️</span>
                             <span id="desc-error-text">توضیحات نمی‌تواند صرفاً شامل کاراکترهای فاصله باشد.</span>
                         </div>
                     </div>
 
+                    <!-- دکمه ثبت نهایی فرم همراه با چرخانک انتظار در حین ارسال -->
                     <div class="form-actions">
                         <button type="submit" id="submit-btn" class="btn btn-primary">
                             <span class="btn-text">ثبت و ذخیره وظیفه</span>
@@ -103,7 +120,7 @@
             </section>
             <!-- ========================================== -->
 
-            <!-- ۳. بخش نمایش فهرست وظایف، اعلان‌ها و وضعیت خالی {#1abc9c, 29} -->
+            <!-- ۳. بخش نمایش فهرست وظایف، اعلان‌های نتیجه و حالت خالی {#1abc9c, 33} -->
             <!-- ========================================== -->
             <section class="card list-card" aria-labelledby="list-heading">
                 <div class="card-header list-header">
@@ -111,31 +128,36 @@
                         <span class="card-icon" aria-hidden="true">📋</span>
                         <h2 id="list-heading" class="card-title">فهرست وظایف ثبت‌شده</h2>
                     </div>
+                    <!-- نشانگر شمارشگر تعداد کل وظایف ثبت‌شده -->
                     <div class="list-stats">
                         <span id="task-count-badge" class="count-badge">۰ وظیفه</span>
                     </div>
                 </div>
 
-                <!-- اطلاع‌رسانی پویا به صفحه‌خوان‌ها هنگام ثبت، ویرایش، حذف یا بروز خطا -->
+                <!-- نوار اعلان پیام‌های موفقیت یا خطا پس از ثبت، ویرایش، تغییر وضعیت یا حذف -->
                 <div id="alert-banner" class="alert-banner" role="status" aria-live="polite"></div>
 
+                <!-- حالت نمایشی هنگام بارگذاری داده‌ها از سرور -->
                 <div id="loading-state" class="state-container hidden">
                     <div class="loader-spinner" role="progressbar" aria-label="در حال بارگذاری"></div>
                     <p>در حال بارگذاری وظایف از پایگاه داده...</p>
                 </div>
 
+                <!-- حالت نمایشی وقتی هیچ وظیفه‌ای در پایگاه‌داده وجود ندارد -->
                 <div id="empty-state" class="state-container hidden">
                     <div class="empty-icon" aria-hidden="true">📭</div>
                     <h3>هیچ وظیفه‌ای ثبت نشده است</h3>
                     <p>با استفاده از فرم بالا اولین وظیفه خود را اضافه کنید.</p>
                 </div>
 
+                <!-- محل قرارگیری خودکار کارت‌های وظایف که با کد اسکریپت پر می‌شود -->
                 <div id="tasks-container" class="tasks-container"></div>
             </section>
             <!-- ========================================== -->
         </main>
     </div>
 
+    <!-- اتصال فایل کدهای تعاملی مرورگر در انتهای صفحه برای بارگذاری سریع‌تر -->
     <script src="/static/js/app.js"></script>
 </body>
 </html>
