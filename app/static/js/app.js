@@ -1,4 +1,4 @@
-// ۰. شروع اجرای کد پس از لود شدن صفحه و معرفی بخش‌های اصلی صفحه {#2ecc71, 21}
+// ۰. شروع اجرای کد پس از لود شدن صفحه و معرفی بخش‌های اصلی صفحه {#2ecc71, 40}
 // ==========================================
 // صبر می‌کنیم تا کل ساختار صفحه وب کامل بارگذاری شود و سپس کدهای تعاملی را وصل می‌کنیم
 document.addEventListener('DOMContentLoaded', () => {
@@ -6,6 +6,25 @@ document.addEventListener('DOMContentLoaded', () => {
     const TITLE_MIN_LENGTH = 3;
     const TITLE_MAX_LENGTH = 100;
     const DESC_MAX_LENGTH = 500;
+    const DEFAULT_PRIORITY = 'Medium';
+
+    // تعریف مشخصات ظاهری و متنی سه سطح اولویت وظیفه
+    const PRIORITY_OPTIONS = [
+        { value: 'Low', label: 'کم (Low)', icon: '🟢', optionClass: 'priority-option-low', badgeClass: 'priority-low' },
+        { value: 'Medium', label: 'متوسط (Medium)', icon: '🟡', optionClass: 'priority-option-medium', badgeClass: 'priority-medium' },
+        { value: 'High', label: 'بالا (High)', icon: '🔴', optionClass: 'priority-option-high', badgeClass: 'priority-high' }
+    ];
+
+    // پیدا کردن اطلاعات نمایشی یک سطح اولویت و بازگرداندن سطح متوسط در حالت پیش‌فرض
+    const getPriorityMeta = (priorityValue) => (
+        PRIORITY_OPTIONS.find((item) => item.value === priorityValue) || PRIORITY_OPTIONS[1]
+    );
+
+    // خواندن گزینه رادیویی انتخاب‌شده برای اولویت درون یک فرم مشخص
+    const getSelectedPriority = (rootEl, radioName) => {
+        const checked = rootEl.querySelector(`input[name="${radioName}"]:checked`);
+        return checked ? checked.value : DEFAULT_PRIORITY;
+    };
 
     // پیدا کردن و نگهداری آدرس اجزای مهم صفحه برای دسترسی سریع در رویدادها
     const taskForm = document.getElementById('task-form');
@@ -228,7 +247,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۴. ارسال درخواست‌های تغییر وضعیت، ویرایش و حذف وظیفه به سرور {#f1c40f, 72}
+// ۴. ارسال درخواست‌های تغییر وضعیت، ویرایش و حذف وظیفه به سرور {#f1c40f, 73}
 // ==========================================
     // ارسال درخواست تغییر وضعیت انجام کار به صورت رفت و برگشتی به سرور
     const handleToggleStatus = async (task, btnEl) => {
@@ -253,8 +272,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // ارسال عنوان و توضیحات ویرایش‌شده به سرور جهت ذخیره در پایگاه‌داده
-    const handleUpdateTask = async (taskId, newTitle, newDesc, submitBtnEl) => {
+    // ارسال عنوان، توضیحات و اولویت ویرایش‌شده به سرور جهت ذخیره در پایگاه‌داده
+    const handleUpdateTask = async (taskId, newTitle, newDesc, newPriority, submitBtnEl) => {
         submitBtnEl.disabled = true;
         try {
             const response = await fetch(`/api/tasks/${taskId}`, {
@@ -265,7 +284,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 },
                 body: JSON.stringify({
                     title: newTitle,
-                    description: newDesc
+                    description: newDesc,
+                    priority: newPriority
                 })
             });
             if (!response.ok) {
@@ -302,7 +322,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۵. ساخت فرم ویرایش درجا در داخل خود کارت هنگام زدن دکمه ویرایش {#9b59b6, 172}
+// ۵. ساخت فرم ویرایش درجا در داخل خود کارت هنگام زدن دکمه ویرایش {#9b59b6, 214}
 // ==========================================
     const openInlineEdit = (task, taskCard) => {
         // خالی کردن محتوای نمایشی کارت تا جای آن فرم ویرایش ساخته شود
@@ -424,6 +444,46 @@ document.addEventListener('DOMContentLoaded', () => {
         descGroup.appendChild(editDescInput);
         descGroup.appendChild(descError);
 
+        // ساخت گروه رادیویی انتخاب اولویت جدید درون فرم ویرایش درجا
+        const priorityFieldset = document.createElement('fieldset');
+        priorityFieldset.className = 'form-group priority-fieldset inline-priority-fieldset';
+        const priorityLegend = document.createElement('legend');
+        priorityLegend.className = 'form-label';
+        priorityLegend.textContent = 'ویرایش اولویت وظیفه';
+        priorityFieldset.appendChild(priorityLegend);
+
+        const priorityOptionsWrap = document.createElement('div');
+        priorityOptionsWrap.className = 'priority-options';
+        const editRadioName = `edit-priority-${task.id}`;
+        const currentPriority = getPriorityMeta(task.priority).value;
+
+        PRIORITY_OPTIONS.forEach((opt) => {
+            const radioId = `edit-priority-${task.id}-${opt.value.toLowerCase()}`;
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.id = radioId;
+            radio.name = editRadioName;
+            radio.value = opt.value;
+            radio.className = 'priority-radio visually-hidden';
+            radio.checked = opt.value === currentPriority;
+
+            const label = document.createElement('label');
+            label.htmlFor = radioId;
+            label.className = `priority-option ${opt.optionClass}`;
+
+            const iconSpan = document.createElement('span');
+            iconSpan.setAttribute('aria-hidden', 'true');
+            iconSpan.textContent = opt.icon;
+            const textSpan = document.createElement('span');
+            textSpan.textContent = opt.label;
+
+            label.appendChild(iconSpan);
+            label.appendChild(textSpan);
+            priorityOptionsWrap.appendChild(radio);
+            priorityOptionsWrap.appendChild(label);
+        });
+        priorityFieldset.appendChild(priorityOptionsWrap);
+
         // فعال کردن اعتبارسنجی لحظه‌ای و شمارنده‌ها روی کادرهای ویرایش درجا
         bindValidationHandlers(editTitleInput, titleErrorText, editTitleCounter, editDescInput, descErrorText, editDescCounter);
 
@@ -448,6 +508,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         editForm.appendChild(titleGroup);
         editForm.appendChild(descGroup);
+        editForm.appendChild(priorityFieldset);
         editForm.appendChild(actionsDiv);
 
         // بررسی قوانین اعتبارسنجی در لحظه زدن دکمه ذخیره تغییرات
@@ -467,7 +528,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const cleanedTitle = editTitleInput.value.trim();
             const cleanedDesc = editDescInput.value ? editDescInput.value.trim() : null;
-            await handleUpdateTask(task.id, cleanedTitle, cleanedDesc, saveBtn);
+            const selectedPriority = getSelectedPriority(editForm, editRadioName);
+            await handleUpdateTask(task.id, cleanedTitle, cleanedDesc, selectedPriority, saveBtn);
         });
 
         taskCard.appendChild(editForm);
@@ -476,7 +538,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۶. ساخت ایمن کارت وظایف و دکمه‌های تغییر وضعیت، ویرایش و حذف {#e67e22, 145}
+// ۶. ساخت ایمن کارت وظایف و دکمه‌های تغییر وضعیت، ویرایش و حذف {#e67e22, 163}
 // ==========================================
     const renderTasks = (tasks) => {
         // به‌روزرسانی عدد نمایش‌داده‌شده در نشان تعداد کل وظایف
@@ -518,12 +580,30 @@ document.addEventListener('DOMContentLoaded', () => {
             titleWrap.appendChild(idSpan);
             titleWrap.appendChild(titleHeading);
 
+            const badgesWrap = document.createElement('div');
+            badgesWrap.className = 'task-badges';
+
+            // ساخت نشان ایمن اولویت وظیفه همراه با آیکون و برچسب متنی
+            const priorityMeta = getPriorityMeta(task.priority);
+            const priorityBadge = document.createElement('span');
+            priorityBadge.className = `task-priority-badge ${priorityMeta.badgeClass}`;
+            const priorityIcon = document.createElement('span');
+            priorityIcon.setAttribute('aria-hidden', 'true');
+            priorityIcon.textContent = priorityMeta.icon;
+            const priorityText = document.createElement('span');
+            priorityText.textContent = `اولویت: ${priorityMeta.label}`;
+            priorityBadge.appendChild(priorityIcon);
+            priorityBadge.appendChild(priorityText);
+
             const statusBadge = document.createElement('span');
             statusBadge.className = `task-status-badge${isDone ? ' status-done' : ''}`;
             statusBadge.textContent = task.status;
 
+            badgesWrap.appendChild(priorityBadge);
+            badgesWrap.appendChild(statusBadge);
+
             header.appendChild(titleWrap);
-            header.appendChild(statusBadge);
+            header.appendChild(badgesWrap);
             taskCard.appendChild(header);
 
             // اگر وظیفه توضیحات داشت، پاراگراف توضیحات به صورت متن ایمن به کارت اضافه می‌شود
@@ -623,7 +703,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 // ==========================================
 
-// ۷. کنترل ارسال فرم ایجاد وظیفه جدید و ذخیره در سرور {#e74c3c, 73}
+// ۷. کنترل ارسال فرم ایجاد وظیفه جدید و ذخیره در سرور {#e74c3c, 74}
 // ==========================================
     taskForm.addEventListener('submit', async (e) => {
         // جلوگیری از بارگذاری دوباره کل صفحه هنگام زدن دکمه ثبت
@@ -646,10 +726,11 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // آماده‌سازی بسته اطلاعات تمیز برای ارسال به سرور
+        // آماده‌سازی بسته اطلاعات تمیز شامل اولویت انتخاب‌شده برای ارسال به سرور
         const payload = {
             title: titleInput.value.trim(),
-            description: descInput.value ? descInput.value.trim() : null
+            description: descInput.value ? descInput.value.trim() : null,
+            priority: getSelectedPriority(taskForm, 'priority')
         };
 
         // قفل کردن دکمه ثبت و نمایش چرخانک تا کاربر دوباره اشتباهی کلیک نکند
