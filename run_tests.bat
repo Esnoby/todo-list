@@ -1,8 +1,7 @@
 @echo off
+chcp 65001 >nul
 REM رفتن به پوشه اصلی پروژه پیش از اجرای آزمون‌ها
 cd /d "%~dp0"
-REM تنظیم کدگذاری خروجی ترمینال
-chcp 65001 >nul
 REM تعیین عنوان پنجره اجرای خودکار آزمون‌ها
 title Todo App - Automated Regression Test Suite
 
