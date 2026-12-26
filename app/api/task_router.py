@@ -21,24 +21,25 @@ from app.api.dependencies import get_task_service
 router = APIRouter(prefix="/api/tasks", tags=["مدیریت وظایف"])
 # ==========================================
 
-# ۱. مسیر ثبت وظیفه جدید با دریافت داده از فرم کاربر {#e67e22, 27}
+# ۱. مسیر ثبت وظیفه جدید با دریافت داده از فرم کاربر {#e67e22, 28}
 # ==========================================
 @router.post(
     "",
     response_model=TaskResponseSchema,
     status_code=status.HTTP_201_CREATED,
     summary="ثبت وظیفه جدید",
-    description="ایجاد یک وظیفه جدید با عنوان و توضیحات اختیاری و ذخیره در پایگاه داده"
+    description="ایجاد یک وظیفه جدید با عنوان، توضیحات اختیاری و سطح اولویت و ذخیره در پایگاه داده"
 )
 def create_task(
     task_in: TaskCreateSchema,
     service: ITaskService = Depends(get_task_service)
 ) -> TaskResponseSchema:
     try:
-        # فرستادن عنوان و توضیحات بررسی‌شده به لایه منطق برای ثبت در پایگاه‌داده
+        # فرستادن عنوان، توضیحات و اولویت بررسی‌شده به لایه منطق برای ثبت در پایگاه‌داده
         task = service.create_task(
             title=task_in.title,
-            description=task_in.description
+            description=task_in.description,
+            priority=task_in.priority
         )
         # تبدیل نتیجه نهایی به قالب خروجی استاندارد برای ارسال به مرورگر
         return TaskResponseSchema.model_validate(task)
@@ -68,14 +69,14 @@ def list_tasks(
     return [TaskResponseSchema.model_validate(task) for task in tasks]
 # ==========================================
 
-# ۳. مسیر ویرایش عنوان و توضیحات یک وظیفه مشخص {#9b59b6, 35}
+# ۳. مسیر ویرایش عنوان و توضیحات یک وظیفه مشخص {#9b59b6, 36}
 # ==========================================
 @router.put(
     "/{task_id}",
     response_model=TaskResponseSchema,
     status_code=status.HTTP_200_OK,
-    summary="ویرایش عنوان و توضیحات وظیفه",
-    description="به‌روزرسانی عنوان و توضیحات یک وظیفه ثبت‌شده همراه با اعتبارسنجی عنوان جدید"
+    summary="ویرایش عنوان، توضیحات و اولویت وظیفه",
+    description="به‌روزرسانی عنوان، توضیحات و سطح اولویت یک وظیفه ثبت‌شده همراه با اعتبارسنجی"
 )
 def update_task(
     task_in: TaskUpdateSchema,
@@ -84,11 +85,12 @@ def update_task(
     service: ITaskService = Depends(get_task_service)
 ) -> TaskResponseSchema:
     try:
-        # ارسال شماره وظیفه و مقادیر جدید به لایه منطق برای ذخیره ویرایش
+        # ارسال شماره وظیفه و مقادیر جدید شامل اولویت به لایه منطق برای ذخیره ویرایش
         updated = service.update_task(
             task_id=task_id,
             title=task_in.title,
-            description=task_in.description
+            description=task_in.description,
+            priority=task_in.priority
         )
         return TaskResponseSchema.model_validate(updated)
     except TaskNotFoundError as e:

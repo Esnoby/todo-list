@@ -4,8 +4,8 @@
 from abc import ABC, abstractmethod
 # ابزار تعریف فهرست و مقادیر اختیاری برای ورودی و خروجی توابع
 from typing import List, Optional
-# فراخوانی موجودیت اصلی وظیفه از لایه دامنه
-from app.domain.entities import TaskEntity
+# فراخوانی موجودیت اصلی وظیفه و اولویت پیش‌فرض از لایه دامنه
+from app.domain.entities import TaskEntity, DEFAULT_PRIORITY
 # ==========================================
 
 # ۱. قرارداد انتزاعی بخش ذخیره‌سازی داده در پایگاه‌داده {#f1c40f, 37}
@@ -47,7 +47,7 @@ class ITaskRepository(ABC):
         pass
 # ==========================================
 
-# ۲. قرارداد انتزاعی لایه منطق تجاری و قوانین برنامه {#9b59b6, 36}
+# ۲. قرارداد انتزاعی لایه منطق تجاری و قوانین برنامه {#9b59b6, 47}
 # ==========================================
 class ITaskService(ABC):
     """
@@ -55,8 +55,13 @@ class ITaskService(ABC):
     """
 
     @abstractmethod
-    def create_task(self, title: str, description: Optional[str] = None) -> TaskEntity:
-        """بررسی قوانین و ثبت وظیفه جدید"""
+    def create_task(
+        self,
+        title: str,
+        description: Optional[str] = None,
+        priority: str = DEFAULT_PRIORITY
+    ) -> TaskEntity:
+        """بررسی قوانین و ثبت وظیفه جدید همراه با اولویت"""
         # تعریف شکل استاندارد ایجاد وظیفه بدون وابستگی به جزئیات پایگاه‌داده
         pass
 
@@ -67,8 +72,14 @@ class ITaskService(ABC):
         pass
 
     @abstractmethod
-    def update_task(self, task_id: int, title: str, description: Optional[str] = None) -> TaskEntity:
-        """ویرایش عنوان و توضیحات یک وظیفه پس از بررسی وجود آن"""
+    def update_task(
+        self,
+        task_id: int,
+        title: str,
+        description: Optional[str] = None,
+        priority: Optional[str] = None
+    ) -> TaskEntity:
+        """ویرایش عنوان، توضیحات و اولویت یک وظیفه پس از بررسی وجود آن"""
         # تعریف شکل استاندارد ویرایش وظیفه
         pass
 

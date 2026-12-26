@@ -6,13 +6,13 @@ from typing import List, Optional
 from sqlalchemy.exc import SQLAlchemyError
 # کلاس نشست فعال ارتباط با پایگاه‌داده
 from sqlalchemy.orm import Session
-# فراخوانی موجودیت، قرارداد مخزن و مدل جدول پایگاه‌داده
-from app.domain.entities import TaskEntity
+# فراخوانی موجودیت، اولویت پیش‌فرض، قرارداد مخزن و مدل جدول پایگاه‌داده
+from app.domain.entities import TaskEntity, DEFAULT_PRIORITY
 from app.domain.interfaces import ITaskRepository
 from app.infrastructure.models import TaskModel
 # ==========================================
 
-# ۱. پیاده‌سازی عملیات خواندن و نوشتن در پایگاه‌داده محلی {#3498db, 98}
+# ۱. پیاده‌سازی عملیات خواندن و نوشتن در پایگاه‌داده محلی {#3498db, 101}
 # ==========================================
 class SQLiteTaskRepository(ITaskRepository):
     """
@@ -30,6 +30,7 @@ class SQLiteTaskRepository(ITaskRepository):
             title=task.title,
             description=task.description,
             status=task.status,
+            priority=task.priority,
             created_at=task.created_at
         )
         try:
@@ -69,10 +70,11 @@ class SQLiteTaskRepository(ITaskRepository):
         db_task = self._db.query(TaskModel).filter(TaskModel.id == task.id).first()
         if not db_task:
             return None
-        # جایگزینی عنوان، توضیحات و وضعیت جدید روی ردیف جدول
+        # جایگزینی عنوان، توضیحات، وضعیت و اولویت جدید روی ردیف جدول
         db_task.title = task.title
         db_task.description = task.description
         db_task.status = task.status
+        db_task.priority = task.priority
         try:
             # تایید نهایی تغییرات روی فایل پایگاه‌داده و بازخوانی ردیف
             self._db.commit()
@@ -108,6 +110,7 @@ class SQLiteTaskRepository(ITaskRepository):
             title=model.title,
             description=model.description,
             status=model.status,
+            priority=model.priority or DEFAULT_PRIORITY,
             created_at=model.created_at
         )
 # ==========================================
