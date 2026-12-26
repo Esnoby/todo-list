@@ -8,7 +8,7 @@
     <!-- تنظیم نمایش متناسب صفحه در گوشی موبایل، تبلت و دسکتاپ -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- عنوانی که روی زبانه مرورگر نمایش داده می‌شود -->
-    <title>مدیریت وظایف | فاز دوم</title>
+    <title>مدیریت وظایف | نسخه ۱.۱.۰ (فاز سوم)</title>
     <!-- آماده‌سازی سریع اتصال برای بارگذاری فونت فارسی وزیرمتن -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,7 +26,7 @@
         <header class="app-header">
             <div class="header-content">
                 <!-- نشانگر مرحله فعلی پروژه -->
-                <div class="badge">فاز دوم • نسخه ارزیابی و اصلاح‌شده</div>
+                <div class="badge">فاز سوم • نسخه ۱.۱.۰ (مدیریت اولویت وظایف)</div>
                 <!-- تیتر اصلی بالای صفحه -->
                 <h1 class="app-title">سامانه مدیریت وظایف</h1>
             </div>
@@ -38,7 +38,7 @@
         <!-- ========================================== -->
 
         <main class="main-layout">
-            <!-- ۲. بخش کارت فرم ایجاد وظیفه جدید و نمایش پیام خطای فیلدها {#e67e22, 80} -->
+            <!-- ۲. بخش کارت فرم ایجاد وظیفه جدید و نمایش پیام خطای فیلدها {#e67e22, 105} -->
             <!-- ========================================== -->
             <section class="card form-card" aria-labelledby="form-heading">
                 <div class="card-header">
@@ -108,6 +108,31 @@
                             <span id="desc-error-text">توضیحات نمی‌تواند صرفاً شامل کاراکترهای فاصله باشد.</span>
                         </div>
                     </div>
+
+                    <!-- بخش سوم فرم: انتخاب سطح اولویت وظیفه با دکمه‌های رادیویی دسترس‌پذیر -->
+                    <fieldset class="form-group priority-fieldset" aria-describedby="priority-hint">
+                        <legend class="form-label">اولویت وظیفه</legend>
+                        <div id="priority-hint" class="hint-text">سطح اهمیت انجام وظیفه را انتخاب کنید (پیش‌فرض: متوسط).</div>
+                        <div class="priority-options">
+                            <input type="radio" id="priority-low" name="priority" value="Low" class="priority-radio visually-hidden">
+                            <label for="priority-low" class="priority-option priority-option-low">
+                                <span aria-hidden="true">🟢</span>
+                                <span>کم (Low)</span>
+                            </label>
+
+                            <input type="radio" id="priority-medium" name="priority" value="Medium" class="priority-radio visually-hidden" checked>
+                            <label for="priority-medium" class="priority-option priority-option-medium">
+                                <span aria-hidden="true">🟡</span>
+                                <span>متوسط (Medium)</span>
+                            </label>
+
+                            <input type="radio" id="priority-high" name="priority" value="High" class="priority-radio visually-hidden">
+                            <label for="priority-high" class="priority-option priority-option-high">
+                                <span aria-hidden="true">🔴</span>
+                                <span>بالا (High)</span>
+                            </label>
+                        </div>
+                    </fieldset>
 
                     <!-- دکمه ثبت نهایی فرم همراه با چرخانک انتظار در حین ارسال -->
                     <div class="form-actions">

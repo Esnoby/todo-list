@@ -1,4 +1,4 @@
-# ۰. فراخوانی ابزارهای آزمون خودکار، پایگاه‌داده آزمایشی و اجزای برنامه {#2ecc71, 29}
+# ۰. فراخوانی ابزارهای آزمون خودکار، پایگاه‌داده آزمایشی و اجزای برنامه {#2ecc71, 31}
 # ==========================================
 # ابزار جستجوی الگوهای متنی برای بررسی امنیتی کد اسکریپت صفحه
 import re
@@ -9,20 +9,22 @@ import pytest
 # ابزار شبیه‌سازی ارسال درخواست کاربر بدون نیاز به روشن کردن واقعی سرور
 from fastapi.testclient import TestClient
 # ابزارهای ساخت پایگاه‌داده موقت داخل حافظه رم برای آزمون‌های ایزوله
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-# فراخوانی برنامه اصلی، پایگاه‌داده، موجودیت‌ها، قراردادها و سرویس برنامه
+# فراخوانی برنامه اصلی، پایگاه‌داده، تابع مهاجرت، موجودیت‌ها، قراردادها و سرویس برنامه
 from app.main import app
-from app.infrastructure.database import Base, get_db
+from app.infrastructure.database import Base, get_db, run_migrations
 from app.domain.entities import (
     TaskEntity,
     TaskNotFoundError,
     TITLE_MIN_LENGTH,
     TITLE_MAX_LENGTH,
     DESCRIPTION_MAX_LENGTH,
+    VALID_PRIORITIES,
+    DEFAULT_PRIORITY,
 )
 from app.domain.interfaces import ITaskRepository
 from app.infrastructure.sqlite_repository import SQLiteTaskRepository
@@ -435,4 +437,149 @@ def test_sqlite_repository_rollback_on_commit_error():
         repo.create(TaskEntity(id=None, title="تسک خطادار"))
     assert rollback_called is True
     session.close()
+# ==========================================
+
+# ۷. آزمون‌های قابلیت اولویت وظایف و سازگاری مهاجرت پایگاه‌داده (فاز سوم) {#3498db, 143}
+# ==========================================
+def test_api_create_task_default_priority_medium():
+    """آزمون اجباری اول: ثبت وظیفه بدون تغییر اولویت و تایید ذخیره مقدار پیش‌فرض متوسط"""
+    # ارسال درخواست ثبت بدون ارسال فیلد اولویت
+    res = client.post("/api/tasks", json={"title": "وظیفه با اولویت پیش‌فرض"})
+    assert res.status_code == 201
+    created = res.json()
+    assert created["priority"] == DEFAULT_PRIORITY
+
+    # بررسی مستقیم رکورد ذخیره‌شده درون پایگاه‌داده آزمایشی
+    session = TestingSessionLocal()
+    repo = SQLiteTaskRepository(session)
+    stored = repo.get_by_id(created["id"])
+    session.close()
+    assert stored is not None
+    assert stored.priority == "Medium"
+
+    # تایید نمایش اولویت پیش‌فرض در فهرست وظایف بازگشتی سرور
+    tasks = client.get("/api/tasks").json()
+    assert len(tasks) == 1
+    assert tasks[0]["priority"] == "Medium"
+
+
+def test_api_update_task_priority_medium_to_high_and_list():
+    """آزمون اجباری دوم: تغییر اولویت از متوسط به بالا و تایید ذخیره و نمایش در فهرست"""
+    # ایجاد یک وظیفه با اولویت پیش‌فرض متوسط
+    create_res = client.post("/api/tasks", json={"title": "آماده‌سازی ارائه فاز سوم"})
+    assert create_res.status_code == 201
+    task_id = create_res.json()["id"]
+    assert create_res.json()["priority"] == "Medium"
+
+    # ویرایش وظیفه و تغییر سطح اولویت آن به بالا
+    update_res = client.put(
+        f"/api/tasks/{task_id}",
+        json={"title": "آماده‌سازی ارائه فاز سوم", "description": "نهایی‌سازی نسخه انتشار", "priority": "High"}
+    )
+    assert update_res.status_code == 200
+    assert update_res.json()["priority"] == "High"
+
+    # اطمینان از ذخیره قطعی مقدار بالا درون پایگاه‌داده
+    session = TestingSessionLocal()
+    repo = SQLiteTaskRepository(session)
+    stored = repo.get_by_id(task_id)
+    session.close()
+    assert stored is not None
+    assert stored.priority == "High"
+
+    # اطمینان از نمایش اولویت جدید در خروجی فهرست وظایف
+    list_res = client.get("/api/tasks")
+    assert list_res.status_code == 200
+    matched = [item for item in list_res.json() if item["id"] == task_id]
+    assert len(matched) == 1
+    assert matched[0]["priority"] == "High"
+
+
+def test_api_priority_levels_preservation_and_validation():
+    """آزمون ثبت سه سطح مجاز، حفظ اولویت در ویرایش بدون فیلد و رد اولویت‌های نامعتبر"""
+    # بررسی پذیرش هر سه سطح مجاز در زمان ایجاد
+    for level in VALID_PRIORITIES:
+        r = client.post("/api/tasks", json={"title": f"آزمون سطح {level}", "priority": level})
+        assert r.status_code == 201
+        assert r.json()["priority"] == level
+
+    # ایجاد وظیفه با اولویت بالا و ویرایش عنوان بدون فرستادن اولویت برای اطمینان از حفظ مقدار قبلی
+    high_task = client.post("/api/tasks", json={"title": "وظیفه بسیار مهم", "priority": "High"}).json()
+    keep_res = client.put(f"/api/tasks/{high_task['id']}", json={"title": "وظیفه بسیار مهم - ویرایش‌شده"})
+    assert keep_res.status_code == 200
+    assert keep_res.json()["priority"] == "High"
+
+    # رد شدن مقادیر نامعتبر در زمان ایجاد و ویرایش با کد خطای ۴۲۲
+    for invalid_val in ("Urgent", "   ", 123, ""):
+        if invalid_val != "":
+            assert client.post("/api/tasks", json={"title": "عنوان معتبر", "priority": invalid_val}).status_code == 422
+        assert client.put(
+            f"/api/tasks/{high_task['id']}",
+            json={"title": "عنوان معتبر", "priority": invalid_val}
+        ).status_code == 422
+
+    # رد شدن مقدار نامعتبر در لایه هسته برنامه
+    with pytest.raises(ValueError):
+        TaskEntity(id=None, title="عنوان معتبر", priority="Critical")
+
+
+def test_database_migration_preserves_legacy_tasks_with_medium_priority(tmp_path):
+    """آزمون سازگاری ارتقای فایل پایگاه‌داده نسخه قبلی و حفظ داده‌ها با اولویت پیش‌فرض متوسط"""
+    # ساخت یک فایل پایگاه‌داده واقعی با ساختار نسخه اول که ستون اولویت را ندارد
+    legacy_db_path = tmp_path / "legacy_v1.db"
+    legacy_engine = create_engine(
+        f"sqlite:///{legacy_db_path}",
+        connect_args={"check_same_thread": False},
+    )
+    with legacy_engine.begin() as conn:
+        conn.execute(text("""
+            CREATE TABLE tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title VARCHAR(100) NOT NULL,
+                description VARCHAR(500),
+                status VARCHAR(50) NOT NULL,
+                created_at DATETIME NOT NULL
+            )
+        """))
+        conn.execute(text("""
+            INSERT INTO tasks (title, description, status, created_at) VALUES
+            ('وظیفه قدیمی اول', 'ثبت‌شده در نسخه خط مبنا', 'انجام‌نشده', '2026-12-01 10:00:00'),
+            ('وظیفه قدیمی دوم', NULL, 'انجام‌شده', '2026-12-02 12:30:00')
+        """))
+
+    # اجرای دو بار تابع مهاجرت برای اطمینان از انجام صحیح در بار اول و تکرارپذیری در بار دوم
+    assert run_migrations(legacy_engine) is True
+    assert run_migrations(legacy_engine) is False
+
+    # خواندن وظایف قدیمی از طریق مخزن واقعی و اطمینان از حفظ کامل داده‌ها با اولویت متوسط
+    LegacySession = sessionmaker(autocommit=False, autoflush=False, bind=legacy_engine)
+    session = LegacySession()
+    repo = SQLiteTaskRepository(session)
+    tasks = repo.get_all()
+    assert len(tasks) == 2
+    by_title = {t.title: t for t in tasks}
+    assert by_title["وظیفه قدیمی اول"].description == "ثبت‌شده در نسخه خط مبنا"
+    assert by_title["وظیفه قدیمی اول"].status == "انجام‌نشده"
+    assert by_title["وظیفه قدیمی اول"].priority == "Medium"
+    assert by_title["وظیفه قدیمی دوم"].description is None
+    assert by_title["وظیفه قدیمی دوم"].status == "انجام‌شده"
+    assert by_title["وظیفه قدیمی دوم"].priority == "Medium"
+
+    # اطمینان از امکان ثبت وظیفه تازه با اولویت بالا روی همان پایگاه‌داده مهاجرت‌یافته
+    new_task = repo.create(TaskEntity(id=None, title="وظیفه پس از ارتقا", priority="High"))
+    assert new_task.priority == "High"
+    session.close()
+    legacy_engine.dispose()
+
+
+def test_frontend_html_has_priority_controls_and_medium_default():
+    """آزمون وجود گزینه‌های انتخاب اولویت در صفحه اصلی و پیش‌فرض بودن گزینه متوسط"""
+    res = client.get("/")
+    assert res.status_code == 200
+    html = res.text
+    assert 'name="priority"' in html
+    assert 'value="Low"' in html
+    assert 'value="Medium"' in html
+    assert 'value="High"' in html
+    assert re.search(r'id="priority-medium"[^>]*checked', html) is not None
 # ==========================================

@@ -8,18 +8,20 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-# فراخوانی تنظیمات پایگاه‌داده و موتور اتصال آن
-from app.infrastructure.database import Base, engine
+# فراخوانی تنظیمات پایگاه‌داده، موتور اتصال و تابع مهاجرت خودکار ساختار جدول‌ها
+from app.infrastructure.database import Base, engine, run_migrations
 # فراخوانی مسیرهای ثبت، مشاهده، ویرایش و حذف وظایف
 from app.api.task_router import router as task_router
 # ==========================================
 
-# ۱. آماده‌سازی پایگاه‌داده در لحظه روشن شدن سرور {#1abc9c, 8}
+# ۱. آماده‌سازی پایگاه‌داده در لحظه روشن شدن سرور {#1abc9c, 10}
 # ==========================================
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # ساخت خودکار جدول‌های پایگاه‌داده هنگام بالا آمدن سرور در صورت نبودن آن‌ها
     Base.metadata.create_all(bind=engine)
+    # اجرای مهاجرت ایمن برای افزودن ستون اولویت به پایگاه‌داده‌های قدیمی بدون حذف داده‌ها
+    run_migrations(engine)
     # دادن اجازه شروع کار به سرور تا زمان خاموش شدن برنامه
     yield
 # ==========================================
@@ -29,8 +31,8 @@ async def lifespan(app: FastAPI):
 # ساخت نمونه اصلی برنامه وب همراه با عنوان، توضیحات، شماره نسخه و تابع راه‌اندازی
 app = FastAPI(
     title="سامانه مدیریت وظایف (Todo App)",
-    description="پروژه درس مهندسی نرم‌افزار - فاز اول و دوم",
-    version="2.1.0",
+    description="پروژه درس مهندسی نرم‌افزار - فاز اول، دوم و سوم",
+    version="1.1.0",
     lifespan=lifespan
 )
 
